@@ -180,7 +180,18 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 6. CUDA C Backend
+## 6. Frontends
+
+### 6.1 C++ Builder-API Frontend (`MKC-016`)
+*Entry points:* `compiler/frontend/builder.hpp`, `compiler/frontend/builder.cpp`, `tests/test_frontend_builder.cpp`.
+
+- Exposes `mkc::frontend::Buffer`, `matmul(A, B)`, `compile(C, schedule, opts)`, and `compile_naive(C)` matching PRD §8.1.
+- Supports both symbolic (`{"M", "K"}`) and concrete (`{64, 32}`) 2D FP32 dimensions, validating rank, inner-`K` match, positive bounds, and distinct buffer names before lowering to `KernelIR`.
+- Runs the full 6-pass `PassManager` (`tiling -> thread_mapping -> smem_staging -> reg_blocking -> unrolling -> vectorize`) and lowers deterministically to CUDA C (`.cuh`).
+
+---
+
+## 7. CUDA C Backend
 
 *Entry points:* `compiler/backend/cuda_codegen.hpp`, `compiler/backend/cuda_codegen.cpp`, `compiler/cli/mkc.cpp`.
 
