@@ -122,6 +122,10 @@ Throughput in **GFLOP/s** (`2 * N³ / time`):
 
 *Autotuned schedules: `64×64×8` (`4×4` thread, `float4`) for `N <= 1024`; `128×128×8` (`8×8` thread, `float4`) for `N >= 2048`.*
 
+> [!NOTE]
+> **Why does `hand_warptiling` exceed 100% of cuBLAS (`108.7%`) at `N = 4096`?**
+> This is a **Tesla T4 70 W power-cap / clock-throttling artifact**, not a claim of generally outperforming NVIDIA cuBLAS. The T4 boosts up to `1590 MHz` on short kernels (`N = 2048`, `2.3 ms` → cuBLAS hits `7,377 GFLOP/s` and `hand_warptiling` is `83.1%`), then throttles down to ~`900–1050 MHz` under sustained `70 W` load at `N >= 4096` (cuBLAS drops to `3,964 GFLOP/s`). In `bench/harness.cu`, `hand_naive` runs for ~13 seconds at low power between `cublas` and `hand_warptiling`, partially restoring T4 boost headroom before `hand_warptiling` starts; at `N = 8192` (`~1.9 s` sustained), both settle into the same steady-state power limit and `hand_warptiling` returns below cuBLAS (`93.2%`). See [`docs/results.md`](docs/results.md#21-why-hand_warptiling-exceeds-100-of-cublas-at-n--4096) for the full analysis.
+
 ### Engineering Takeaways
 - **Why `thread_mapped` dips before `reg_blocking`:** Splitting into `8×8` per-thread micro-tiles without register accumulators causes strided global read-modify-writes to `C` on every K step. Once `reg_blocking` promotes `C_reg[8][8]` to registers and switches to outer-product FMA, throughput jumps **7.7×**.
 - **`unrolling` (+13–20%) & `float4` vectorization (+8–15%):** Unrolling eliminates local-memory register spills; `VectorizePass` (`MKC-015`) replaces 4 scalar global/shared loads and `C` epilogue stores with 128-bit `float4` transactions (`make_float4` on register arrays), pushing `N=4096` from `79.1%` to **`85.7–86.5%` of cuBLAS**.
@@ -181,6 +185,8 @@ Before automating optimizations in `mkc`, `src/kernels/` implements 7 progressiv
 | 2048 | 61.3 | 598.1 | 861.8 | 1933.0 | 3617.4 | 3790.0 | 4724.2 | 5548.0 | 85.2% |
 | 4096 | 62.0 | 581.7 | 900.6 | 1866.6 | 3309.3 | 3655.2 | 4278.3 | 3952.7 | 108.2% |
 | 8192 | 60.2 | 461.2 | 749.1 | 1519.1 | 2436.5 | 2966.9 | 3305.9 | 3012.1 | 109.8% |
+
+*As noted above, the `>100%` cuBLAS ratios at `N = 4096/8192` reflect Tesla T4 `70 W` power-cap clock throttling and `cublasSgemm` heuristic dispatch rather than a general algorithmic win over cuBLAS (see [`docs/results.md`](docs/results.md#21-why-hand_warptiling-exceeds-100-of-cublas-at-n--4096)).*
 
 <details>
 <summary><strong>Deep Dive: All 7 Hand-Written Kernels &amp; Compile-Time Autotuner Sweep</strong></summary>

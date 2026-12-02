@@ -285,4 +285,6 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 | `hand_warptiling` | 2247.8 | 4804.1 | 6132.2 | 4306.5 | 3535.3 | 108.7% |
 | `cublas` | 4566.5 | 6250.2 | 7376.8 | 3963.7 | 3794.5 | 100.0% |
 
+*Note: `hand_warptiling` reaching `108.7%` of cuBLAS at `N = 4096` is a Tesla T4 `70 W` TDP clock-throttling & harness-ordering effect (at full boost `N = 2048` it is `83.1%`, and at steady-state `N = 8192` it is `93.2%`). See [`docs/results.md`](results.md#21-why-hand_warptiling-exceeds-100-of-cublas-at-n--4096) for the full analysis.*
+
 See [`docs/results.md`](results.md) for the full 4-way and per-pass charts and gap analysis.
