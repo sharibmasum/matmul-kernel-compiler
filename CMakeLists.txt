@@ -36,6 +36,7 @@ set(MKC_SOURCES
     compiler/autotune/cache.cpp
     compiler/autotune/autotuner.cpp
     compiler/backend/cuda_codegen.cpp
+    compiler/backend/llvm_nvptx_codegen.cpp
 )
 
 add_library(mkc_compiler STATIC ${MKC_SOURCES})
@@ -183,6 +184,7 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_ir_basic tests/test_ir_basic.cpp)
     mkc_add_test(test_ir_printer_verifier tests/test_ir_printer_verifier.cpp)
     mkc_add_test(test_cuda_codegen_naive tests/test_cuda_codegen_naive.cpp)
+    mkc_add_test(test_llvm_nvptx_codegen tests/test_llvm_nvptx_codegen.cpp)
     mkc_add_test(test_cpu_ref tests/test_cpu_ref.cpp)
     mkc_add_test(test_legality tests/test_legality.cpp)
     mkc_add_test(test_pass_manager tests/test_pass_manager.cpp)

@@ -223,7 +223,16 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
   2. `inline void launch_<name>(..., cudaStream_t stream = 0)`
 - **Unbound naive lowering:** When no thread bindings or `LaunchConfig` are present on a 2+ level loop nest (`i -> j -> ...`), outer `i` (row) is mapped to `blockIdx.y * blockDim.y + threadIdx.y` and `j` (col) to `blockIdx.x * blockDim.x + threadIdx.x` (default `dim3(16, 16, 1)`) with bounds guards (`i < M && j < N`). The output element is zero-initialized before the reduction loop so repeated benchmark launches are idempotent.
 - **Bound/staged IR lowering:** Already supports `ThreadBinding` (`blockIdx`/`threadIdx`), `__shared__` and register array `AllocBuffer`, `#pragma unroll <N>`, and `__syncthreads()`, ready for M2 passes.
-- **CLI (`mkc`):** `mkc emit-naive [--name <name>] [--M <m>] [--N <n>] [--K <k>] [--out <file.cuh>] [--dump-ir <file.ir>]`.
+- **CLI (`mkc`):** `mkc emit-naive [--name <name>] [--M <m>] [--N <n>] [--K <k>] [--target <cuda|llvm-nvptx>] [--out <file>] [--dump-ir <file.ir>]`.
+
+### 8.1 LLVM IR → NVPTX Backend (`MKC-022`)
+*Entry points:* `compiler/backend/llvm_nvptx_codegen.hpp`, `compiler/backend/llvm_nvptx_codegen.cpp`, `tests/test_llvm_nvptx_codegen.cpp`.
+
+- Lowers the exact same post-pass `KernelIR` directly into opaque-pointer LLVM IR (`.ll`) targeting `nvptx64-nvidia-cuda`:
+  - Shared tiles → module-level `addrspace(3)` globals (`align 16`); register tiles & loop counters → entry-block `alloca`s (`@llvm.memset.p0.i64` zero-init).
+  - Thread bindings → `@llvm.nvvm.read.ptx.sreg.ctaid.*` / `tid.*`; `Sync` → `@llvm.nvvm.barrier0()`.
+  - `vector_width == 4` → `<4 x float>` `align 16` loads/stores (and `insertelement` packing for register arrays); `BinOp::Max` → `fcmp ogt` + `select`; unroll factors → `!llvm.loop.unroll.count`; kernel entry marked via `!nvvm.annotations`.
+- Lower to PTX with `llc -march=nvptx64 -mcpu=sm_75 -O3 <file.ll> -o <file.ptx>`, or invoke via CLI: `mkc compile --input examples/gemm_vec4.mkc --target llvm-nvptx --out build/gemm.ll`.
 
 ---
 
