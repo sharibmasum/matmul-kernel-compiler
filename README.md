@@ -168,21 +168,6 @@ cmake --build build-ocl --target mkc_opencl_runner -j
 
 ---
 
-## Project Status & Roadmap
-
-| Milestone | Scope | Status |
-| :--- | :--- | :---: |
-| **M0 — Foundation** (`MKC-001`–`002`) | C++17/CMake build, CPU-only GitHub Actions CI, living docs | ✅ Complete |
-| **M1 — Minimum Compiler** (`MKC-003`–`006`) | Loop-nest IR, deterministic printer & verifier, CUDA backend v1, CPU ref + cuBLAS CSV harness | ✅ Complete |
-| **M2 — Core Passes** (`MKC-007`–`014`) | Schedule JSON + `sm_75` legality gate, PassManager, 5 AST passes, `compute-sanitizer` & Tesla T4 sweep | ✅ Complete |
-| **M3 — Vectorize, Frontends & Autotuner** (`MKC-015`–`018`) | `float4` vectorization pass, C++ Builder API, autotuner + JSON cache, `.mkc` recursive-descent parser | ✅ Complete |
-| **M4 — Full Sweep, Plots & Write-Up** (`MKC-019`–`020`) | Full `vec4`/autotuned Tesla T4 sweep (`86.5%` cuBLAS), `plot_results.py` charts, `docs/results.md` | ✅ Complete |
-| **M5 — Stretch Backends & Fusion** (`MKC-021`–`023`) | Matmul + bias-add + ReLU fusion pass, LLVM IR → NVPTX backend, OpenCL C backend & live runner | ✅ Complete |
-
-See [`docs/TICKETS.md`](docs/TICKETS.md) for the full ticket-by-ticket tracker.
-
----
-
 ## Hand-Optimized CUDA SGEMM Baseline (`src/`)
 
 Before automating optimizations in `mkc`, `src/kernels/` implements 7 progressive hand-written FP32 SGEMM kernels (`C = alpha * A @ B + beta * C`) benchmarked on an NVIDIA Tesla T4 (CUDA 13.0) against `cublasSgemm`:
@@ -259,4 +244,4 @@ Before automating optimizations in `mkc`, `src/kernels/` implements 7 progressiv
 
 ## Contributing
 
-Contributions, issues, and benchmark runs on other NVIDIA architectures (`sm_80`, `sm_86`, `sm_89`, `sm_90`) are welcome! Check [`docs/TICKETS.md`](docs/TICKETS.md) for open Milestone M5 stretch tickets (epilogue fusion `MKC-021`, LLVM IR → NVPTX `MKC-022`, OpenCL `MKC-023`), and make sure `ctest --test-dir build --output-on-failure` passes cleanly before opening a PR.
+Contributions, issues, and benchmark runs on other NVIDIA (`sm_80`, `sm_86`, `sm_89`, `sm_90`) or OpenCL GPUs are welcome! Please make sure `ctest --test-dir build --output-on-failure` passes cleanly before opening a PR.
