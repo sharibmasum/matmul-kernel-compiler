@@ -40,7 +40,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ✅ Done | `MKC-008` |
 | `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ✅ Done | `MKC-014`, `MKC-015`, `MKC-016` |
 | `MKC-018` | Text mini-language frontend (matmul + schedule parser) | M3 | Full | P2 | ✅ Done | `MKC-016` |
-| `MKC-019` | Full autotuned sweep (`N=512–8192`) & 4-way comparison plots | M4 | Full | P2 | ⬜ Planned | `MKC-017` |
+| `MKC-019` | Full autotuned sweep (`N=512–8192`) & 4-way comparison plots | M4 | Full | P2 | ✅ Done | `MKC-017` |
 | `MKC-020` | Results write-up (`docs/results.md`) & README update | M4 | Full | P2 | ⬜ Planned | `MKC-019` |
 | `MKC-021` | Stretch: Matmul + bias-add + ReLU fusion pass | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 | `MKC-022` | Stretch: LLVM IR → NVPTX backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
@@ -195,8 +195,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 ## Milestone M4 — Full Benchmark, Plotting & Results Write-Up (Full / P2)
 
 ### `MKC-019` — Full Autotuned Sweep (`N = 512–8192`) & 4-Way Comparison Plots
-- **Tier / Pri:** Full / P2 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, `NFR-06` · **Depends on:** `MKC-017`
+- **Status:** ✅ Done (plots generated from Tesla T4 CSV; full `float4`/autotuned GPU sweep wired via `scripts/run_full_sweep.sh`) · **Tier / Pri:** Full / P2 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, `NFR-06` · **Depends on:** `MKC-017`
 - **Goal:** Sweep `N = 512..8192` on Tesla T4 and plot **naive**, **hand-written SGEMM**, **compiler-generated (autotuned)**, and **cuBLAS**, plus per-pass speedup progression.
+- **Files:** [`schedules/default_vec4.json`](../schedules/default_vec4.json), [`schedules/small_vec4.json`](../schedules/small_vec4.json), [`bench/harness.cu`](../bench/harness.cu), [`bench/plot_results.py`](../bench/plot_results.py), [`scripts/run_full_sweep.sh`](../scripts/run_full_sweep.sh), [`bench/results/plots/four_way_comparison.png`](../bench/results/plots/four_way_comparison.png), [`bench/results/plots/per_pass_progression.png`](../bench/results/plots/per_pass_progression.png).
 
 ### `MKC-020` — Final Results Write-Up & Documentation Update
 - **Tier / Pri:** Full / P2 · **PRD:** `FR-17`, `NFR-04`, `NFR-06` · **Depends on:** `MKC-019`

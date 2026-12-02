@@ -21,11 +21,15 @@
 #include "mkc_core_smem.cuh"
 #include "mkc_core_thread_mapped.cuh"
 #include "mkc_core_unrolled.cuh"
+#include "mkc_full_small_vec4.cuh"
+#include "mkc_full_vec4.cuh"
 #include "mkc_naive.cuh"
 
 namespace {
 
 constexpr const char* kCoreScheduleId = "tm128_tn128_tk8_rm8_rn8_uk8_vw1";
+constexpr const char* kVec4ScheduleId = "tm128_tn128_tk8_rm8_rn8_uk8_vw4";
+constexpr const char* kSmallVec4ScheduleId = "tm64_tn64_tk8_rm4_rn4_uk8_vw4";
 
 std::string current_iso_date() {
     std::time_t now = std::time(nullptr);
@@ -127,6 +131,12 @@ bool validate_small_cpu_cases() {
             all_ok &= validate_kernel_cpu(
                 "mkc_core_unrolled", s.M, s.N, s.K, h_A, h_B, h_ref, d_A, d_B, d_C,
                 [&]() { launch_matmul_core_unrolled(s.M, s.N, s.K, d_A, d_B, d_C); });
+            all_ok &= validate_kernel_cpu(
+                "mkc_full_vec4", s.M, s.N, s.K, h_A, h_B, h_ref, d_A, d_B, d_C,
+                [&]() { launch_matmul_full_vec4(s.M, s.N, s.K, d_A, d_B, d_C); });
+            all_ok &= validate_kernel_cpu(
+                "mkc_full_small_vec4", s.M, s.N, s.K, h_A, h_B, h_ref, d_A, d_B, d_C,
+                [&]() { launch_matmul_full_small_vec4(s.M, s.N, s.K, d_A, d_B, d_C); });
         }
 
         CUDA_CHECK(cudaFree(d_A));
@@ -326,6 +336,18 @@ int main(int argc, char** argv) {
             bench_variant("mkc_core_unrolled", "generated", kCoreScheduleId, [&]() {
                 launch_matmul_core_unrolled(N, N, N, d_A, d_B, d_C);
             });
+            bench_variant("mkc_full_vec4", "generated", kVec4ScheduleId, [&]() {
+                launch_matmul_full_vec4(N, N, N, d_A, d_B, d_C);
+            });
+            if (N <= 1024) {
+                bench_variant("mkc_autotuned", "generated", kSmallVec4ScheduleId, [&]() {
+                    launch_matmul_full_small_vec4(N, N, N, d_A, d_B, d_C);
+                });
+            } else {
+                bench_variant("mkc_autotuned", "generated", kVec4ScheduleId, [&]() {
+                    launch_matmul_full_vec4(N, N, N, d_A, d_B, d_C);
+                });
+            }
         }
 
         CUDA_CHECK(cudaFree(d_A));

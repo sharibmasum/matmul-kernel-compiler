@@ -68,14 +68,18 @@ if(ENABLE_CUDA)
     target_include_directories(sgemm_legacy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(sgemm_legacy PRIVATE CUDA::cublas)
 
-    # Generated naive and Core pass-stage kernel headers produced by mkc CLI at build time
+    # Generated naive, Core, and Full (vec4) kernel headers produced by mkc CLI at build time
     set(MKC_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
     set(MKC_CORE_SCHED "${CMAKE_CURRENT_SOURCE_DIR}/schedules/default_core.json")
+    set(MKC_VEC4_SCHED "${CMAKE_CURRENT_SOURCE_DIR}/schedules/default_vec4.json")
+    set(MKC_SMALL_VEC4_SCHED "${CMAKE_CURRENT_SOURCE_DIR}/schedules/small_vec4.json")
     set(MKC_GEN_NAIVE_CUH "${MKC_GEN_DIR}/mkc_naive.cuh")
     set(MKC_GEN_THREAD_MAP_CUH "${MKC_GEN_DIR}/mkc_core_thread_mapped.cuh")
     set(MKC_GEN_SMEM_CUH "${MKC_GEN_DIR}/mkc_core_smem.cuh")
     set(MKC_GEN_REG_CUH "${MKC_GEN_DIR}/mkc_core_reg_blocked.cuh")
     set(MKC_GEN_UNROLL_CUH "${MKC_GEN_DIR}/mkc_core_unrolled.cuh")
+    set(MKC_GEN_VEC4_CUH "${MKC_GEN_DIR}/mkc_full_vec4.cuh")
+    set(MKC_GEN_SMALL_VEC4_CUH "${MKC_GEN_DIR}/mkc_full_small_vec4.cuh")
 
     add_custom_command(
         OUTPUT "${MKC_GEN_NAIVE_CUH}"
@@ -112,12 +116,28 @@ if(ENABLE_CUDA)
         DEPENDS mkc "${MKC_CORE_SCHED}"
         COMMENT "Generating CUDA unrolled Core kernel and numbered IR dumps with mkc"
     )
+    add_custom_command(
+        OUTPUT "${MKC_GEN_VEC4_CUH}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${MKC_GEN_DIR}"
+        COMMAND mkc compile --schedule "${MKC_VEC4_SCHED}" --name matmul_full_vec4 --out "${MKC_GEN_VEC4_CUH}"
+        DEPENDS mkc "${MKC_VEC4_SCHED}"
+        COMMENT "Generating CUDA vectorized float4 kernel with mkc"
+    )
+    add_custom_command(
+        OUTPUT "${MKC_GEN_SMALL_VEC4_CUH}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${MKC_GEN_DIR}"
+        COMMAND mkc compile --schedule "${MKC_SMALL_VEC4_SCHED}" --name matmul_full_small_vec4 --out "${MKC_GEN_SMALL_VEC4_CUH}"
+        DEPENDS mkc "${MKC_SMALL_VEC4_SCHED}"
+        COMMENT "Generating CUDA small-tile vectorized float4 kernel with mkc"
+    )
     add_custom_target(mkc_gen_kernels DEPENDS
         "${MKC_GEN_NAIVE_CUH}"
         "${MKC_GEN_THREAD_MAP_CUH}"
         "${MKC_GEN_SMEM_CUH}"
         "${MKC_GEN_REG_CUH}"
         "${MKC_GEN_UNROLL_CUH}"
+        "${MKC_GEN_VEC4_CUH}"
+        "${MKC_GEN_SMALL_VEC4_CUH}"
     )
 
     # Benchmark & validation harness (CPU ref + cuBLAS + hand-written + generated)
