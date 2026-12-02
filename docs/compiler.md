@@ -159,7 +159,12 @@ cmake --build build-cuda -j
 - Verified by golden-IR test (`tests/golden/03_smem_staging.ir`), CUDA codegen assertions, and cooperative CPU IR evaluation (including wide-block edge cases).
 
 ### 5.4 Register Blocking (`MKC-012`)
-*Pending.*
+*Entry points:* `compiler/passes/reg_blocking.hpp`, `compiler/passes/reg_blocking.cpp`, `tests/golden/04_reg_blocking.ir`.
+
+- Allocates thread-private `Register`-scoped buffers inside `(ty, tx)`: `C_reg[thread_m, thread_n] = 0.0`, `A_reg[thread_m]`, and `B_reg[thread_n]`.
+- Reorders the inner compute nest `(tm -> tn -> ki)` into outer-product order `ki -> { load A_reg[tm], load B_reg[tn], tm -> tn -> C_reg[tm, tn] += A_reg[tm] * B_reg[tn] }`, cutting shared-memory reads per FMA by `O(thread_m + thread_n)`.
+- Removes any redundant global `C = 0.0` prologue before `ko` and appends a single global `C[row, col] = C_reg[tm, tn]` write-back epilogue after `ko`.
+- Composes cleanly both after `SmemStagingPass` and directly after `ThreadMappingPass`. Verified by golden-IR test (`tests/golden/04_reg_blocking.ir`), CUDA codegen assertions, and CPU numeric IR evaluation.
 
 ### 5.5 Inner-Loop Unrolling (`MKC-013`)
 *Pending.*

@@ -33,7 +33,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-009` | Tiling pass (`i, j, k` loop splitting) | M2 | Core | P1 | ✅ Done | `MKC-008` |
 | `MKC-010` | Thread-mapping pass (`blockIdx` / `threadIdx` binding) | M2 | Core | P1 | ✅ Done | `MKC-009` |
 | `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ✅ Done* | `MKC-010` |
-| `MKC-012` | Register-blocking pass (per-thread `C` tile) | M2 | Core | P1 | ⬜ Planned | `MKC-011` |
+| `MKC-012` | Register-blocking pass (per-thread `C` tile) | M2 | Core | P1 | ✅ Done | `MKC-011` |
 | `MKC-013` | Inner-loop unrolling pass | M2 | Core | P1 | ⬜ Planned | `MKC-012` |
 | `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ⬜ Planned | `MKC-006`, `MKC-013` |
 | `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ⬜ Planned | `MKC-013` |
@@ -149,9 +149,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/smem_staging.hpp`](../compiler/passes/smem_staging.hpp), [`compiler/passes/smem_staging.cpp`](../compiler/passes/smem_staging.cpp), [`tests/test_pass_smem_staging.cpp`](../tests/test_pass_smem_staging.cpp), [`tests/golden/03_smem_staging.ir`](../tests/golden/03_smem_staging.ir).
 
 ### `MKC-012` — Register-Blocking Pass (Per-Thread `C` Tile)
-- **Tier / Pri:** Core / P1 · **PRD:** `FR-09`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-011`
+- **Status:** ✅ Done · **Tier / Pri:** Core / P1 · **PRD:** `FR-09`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-011`
 - **Goal:** Allocate `Register`-scoped `C_reg[thread_m, thread_n]`, accumulate outer products inside `ki`, and write back to global `C` once after the `ko` loop.
-- **Planned Files:** `compiler/passes/reg_blocking.{hpp,cpp}`, `tests/test_pass_reg_blocking.cpp`, `tests/golden/04_reg_blocking.ir`.
+- **Files:** [`compiler/passes/reg_blocking.hpp`](../compiler/passes/reg_blocking.hpp), [`compiler/passes/reg_blocking.cpp`](../compiler/passes/reg_blocking.cpp), [`tests/test_pass_reg_blocking.cpp`](../tests/test_pass_reg_blocking.cpp), [`tests/golden/04_reg_blocking.ir`](../tests/golden/04_reg_blocking.ir).
 
 ### `MKC-013` — Inner-Loop Unrolling Pass
 - **Tier / Pri:** Core / P1 · **PRD:** `FR-10`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-012`
