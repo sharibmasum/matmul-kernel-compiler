@@ -3,23 +3,24 @@
 [![CPU CI](https://github.com/sharibmasum/matmul-kernel-compiler/actions/workflows/ci.yml/badge.svg)](https://github.com/sharibmasum/matmul-kernel-compiler/actions/workflows/ci.yml)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-sm__75%20%28Tesla%20T4%29-76B900)
-![Tests](https://img.shields.io/badge/tests-54%2F54%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-71%2F71%20passing-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 An open-source **C++17 loop-nest compiler (`mkc`)** and **hand-optimized CUDA SGEMM** suite built from scratch to explore GPU kernel optimization both **manually** (hand-tuned CUDA kernels) and **automatically** (real AST-to-AST compiler passes).
 
-> **Why build both?** Part 1 establishes a hand-tuned CUDA baseline from naive SGEMM to warptiling on an NVIDIA Tesla T4. Part 2 (`mkc`) automates those GPU optimizations in a standalone compiler with a typed loop-nest IR, decoupled JSON schedules, hardware legality checking, deterministic IR dumps, a structural verifier, a CPU-only cooperative IR interpreter, and a deterministic CUDA C backend.
+> **Why build both?** Part 1 establishes a hand-tuned CUDA baseline from naive SGEMM to warptiling on an NVIDIA Tesla T4. Part 2 (`mkc`) automates those GPU optimizations in a standalone compiler with a typed loop-nest IR, C++ Builder API and `.mkc` text frontends, decoupled JSON schedules, hardware legality checking, a schedule autotuner with per-size JSON caching, deterministic IR dumps, a structural verifier, a CPU-only cooperative IR interpreter, and a deterministic CUDA C backend.
 
-**Documentation:** [Compiler Architecture & Reference (`docs/compiler.md`)](docs/compiler.md) · [Product Requirements (`docs/PRD.md`)](docs/PRD.md) · [Engineering Roadmap (`docs/TICKETS.md`)](docs/TICKETS.md) · [Tesla T4 Benchmark CSV (`bench/results/core_per_pass.csv`)](bench/results/core_per_pass.csv)
+**Documentation:** [Results & Gap Analysis (`docs/results.md`)](docs/results.md) · [Compiler Reference (`docs/compiler.md`)](docs/compiler.md) · [PRD (`docs/PRD.md`)](docs/PRD.md) · [Roadmap & Tickets (`docs/TICKETS.md`)](docs/TICKETS.md) · [Tesla T4 CSV (`bench/results/core_per_pass.csv`)](bench/results/core_per_pass.csv)
 
 ---
 
 ## Highlights (Verified on NVIDIA Tesla T4, CUDA 13.0)
 
-- **Real IR-to-IR Compiler Pipeline (`compiler/`):** Lowers a canonical 3-loop FP32 GEMM (`C[i,j] += A[i,k] * B[k,j]`) through **5 composable AST passes** (`tiling` → `thread_mapping` → `smem_staging` → `reg_blocking` → `unrolling`) into deterministic `.cuh` CUDA kernels + launch wrappers—zero string templating.
-- **Compiler-Generated GPU Performance:** Automatically reaches **3,389.8 GFLOP/s** (`N=2048`) and **76.9% of cuBLAS** (`N=8192`) on a Tesla T4—**16.3× faster** than compiler-generated naive and **55.4× faster** than hand-written naive—using a single unvectorized schedule (`vector_width=1`).
-- **Zero Memory Errors & Zero Data Races:** All 5 compiler-generated kernel stages pass NVIDIA `compute-sanitizer` with **0 `memcheck` errors** and **0 `racecheck` hazards** (0 errors, 0 warnings), and pass numerical validation (`|got - ref| <= 1e-3 * max(1, |ref|)`) against both an FP64 CPU reference and cuBLAS across `N = 512–8192`.
-- **CPU-Only Testability (54/54 Unit Tests):** Builds and runs all 54 GoogleTest suites on macOS/Linux CI without a GPU—including golden-IR snapshot diffs and a cooperative CPU IR interpreter (`eval_gemm_ir`) that simulates thread blocks, threads, shared memory, registers, and `__syncthreads()` barriers.
+- **Real IR-to-IR Compiler Pipeline (`compiler/`):** Lowers FP32 GEMM (`C[i,j] += A[i,k] * B[k,j]`) through **6 composable AST passes** (`tiling` → `thread_mapping` → `smem_staging` → `reg_blocking` → `unrolling` → `vectorize` `float4`) into deterministic `.cuh` CUDA kernels + launch wrappers—zero string templating.
+- **Compiler-Generated GPU Performance:** Automatically reaches **3,389.8 GFLOP/s** (`N=2048`) and **76.9% of cuBLAS** (`N=8192`) on a Tesla T4 using the 5 Core passes (**16.3× faster** than compiler-generated naive and **55.4× faster** than hand-written naive), with `float4` vectorization (`MKC-015`) and schedule autotuning (`MKC-017`) ready for the Full sweep.
+- **Two Frontends & Autotuner:** Supports both a Halide/TVM-style **C++ Builder API** (`Buffer`, `matmul`, `compile`) and a recursive-descent **`.mkc` text DSL** with `line:col` diagnostics ([`examples/gemm_vec4.mkc`](examples/gemm_vec4.mkc)), plus a legality-pruned **schedule autotuner & JSON cache** (`mkc autotune`).
+- **Zero Memory Errors & Zero Data Races:** All compiler-generated kernel stages pass NVIDIA `compute-sanitizer` with **0 `memcheck` errors** and **0 `racecheck` hazards**, and pass numerical validation (`|got - ref| <= 1e-3 * max(1, |ref|)`) against both an FP64 CPU reference and cuBLAS across `N = 512–8192`.
+- **CPU-Only Testability (71/71 Unit Tests):** Builds and runs all 71 GoogleTest cases on macOS/Linux CI without a GPU—including golden-IR snapshot diffs (`01_tiling.ir`–`06_vectorize.ir`) and a cooperative CPU IR interpreter (`eval_gemm_ir`) simulating thread blocks, threads, shared memory, registers, vector lanes, and `__syncthreads()`.
 - **Hand-Optimized CUDA Baseline (`src/`):** 7-step progression from naive to warptiled SGEMM reaching **6,150.8 GFLOP/s** (`83.4%` of cuBLAS at `N=2048`) and **103.4% of cuBLAS** at `N=4096`.
 
 ---
@@ -28,17 +29,18 @@ An open-source **C++17 loop-nest compiler (`mkc`)** and **hand-optimized CUDA SG
 
 ```mermaid
 flowchart LR
-    A["Naive GEMM Builder<br/>KernelIR (3-loop AST)"] --> G["Schedule Legality Gate<br/>(divisibility, sm_75 limits)"]
-    S["Schedule JSON<br/>(tile, thread, unroll)"] --> G
-    G --> P1["1. Tiling<br/>(3 → 6 loops)"]
-    P1 --> P2["2. Thread Map<br/>(block/thread + LaunchConfig)"]
-    P2 --> P3["3. SMEM Stage<br/>(As/Bs + dual sync)"]
-    P3 --> P4["4. Reg Block<br/>(C_reg/A_reg/B_reg outer prod)"]
-    P4 --> P5["5. Unroll<br/>(ki, tm, tn)"]
-    P5 --> BE["CUDA C Backend<br/>emit_cuda() → .cuh"]
-    P1 -. "verify_ir() + dump_ir()" .-> V["Golden-IR Tests &<br/>CPU IR Interpreter"]
-    P5 -. "verify_ir() + dump_ir()" .-> V
-    BE --> GPU["nvcc + compute-sanitizer<br/>+ cuBLAS Benchmark Harness"]
+    A["Frontends<br/>Naive / C++ Builder / .mkc DSL"] --> G["Legality Gate<br/>(divisibility, sm_75 limits)"]
+    S["Schedule JSON /<br/>Autotuner + Cache"] --> G
+    G --> P1["1. Tile"]
+    P1 --> P2["2. Map"]
+    P2 --> P3["3. SMEM"]
+    P3 --> P4["4. Regs"]
+    P4 --> P5["5. Unroll"]
+    P5 --> P6["6. Vec4"]
+    P6 --> BE["CUDA Backend<br/>emit_cuda() → .cuh"]
+    P1 -. "verify_ir() + dump_ir()" .-> V["Golden-IR Diffs &<br/>CPU IR Interpreter (71 tests)"]
+    P6 -. "verify_ir() + dump_ir()" .-> V
+    BE --> GPU["nvcc + compute-sanitizer<br/>+ cuBLAS Harness & Plots"]
 ```
 
 ### Example IR Transformation (Before → After 5 Core Passes)
@@ -101,7 +103,13 @@ kernel matmul_gen(M, N, K) {
 
 ## Compiler Benchmark Results (Tesla T4, CUDA 13.0)
 
-Captured via [`scripts/run_core_sweep.sh`](scripts/run_core_sweep.sh) and archived in [`bench/results/core_per_pass.csv`](bench/results/core_per_pass.csv) (median CUDA event latency over 5–11 runs after warm-up; all entries passed `|got - ref| <= 1e-3 * max(1, |ref|)`). Throughput is in **GFLOP/s** (`2 * N³ / time`):
+Captured via [`scripts/run_core_sweep.sh`](scripts/run_core_sweep.sh) and archived in [`bench/results/core_per_pass.csv`](bench/results/core_per_pass.csv) (median CUDA event latency over 5–11 runs after warm-up; all entries passed `|got - ref| <= 1e-3 * max(1, |ref|)`). Full analysis in [`docs/results.md`](docs/results.md).
+
+![4-Way Benchmark Comparison](bench/results/plots/four_way_comparison.png)
+
+![Per-Pass Optimization Progression](bench/results/plots/per_pass_progression.png)
+
+Throughput in **GFLOP/s** (`2 * N³ / time`):
 
 | Kernel | 512 | 1024 | 2048 | 4096 | 8192 | % cuBLAS (8192) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -135,23 +143,26 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-Compile a schedule into a CUDA `.cuh` kernel and inspect every intermediate IR stage:
+Compile from a `.mkc` program (or a schedule JSON) into a CUDA `.cuh` kernel, or run the autotuner:
 
 ```bash
-./build/mkc compile \
-  --schedule schedules/default_core.json \
-  --name matmul_core_unrolled \
-  --dump-dir build/ir_dumps \
-  --out build/mkc_core_unrolled.cuh
+# Compile from the .mkc mini-language (all 6 passes including float4 vectorization)
+./build/mkc compile --input examples/gemm_vec4.mkc --dump-dir build/ir_dumps --out build/gemm_vec4.cuh
+
+# Or compile with a decoupled JSON schedule
+./build/mkc compile --schedule schedules/default_vec4.json --name matmul_full_vec4 --out build/mkc_full_vec4.cuh
+
+# Run the legality-pruned schedule autotuner with per-size JSON caching
+./build/mkc autotune --M 4096 --N 4096 --K 4096 --cache build/cache.json --emit-cuda build/tuned_4096.cuh
 ```
 
 ### 2. Full GPU Verification, Sanitizer & Benchmark Sweep (NVIDIA Tesla T4 / `nvcc`)
 
 ```bash
-./scripts/run_core_sweep.sh
+./scripts/run_full_sweep.sh
 ```
 
-This builds with `-DENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75`, runs all 54 unit tests, runs `compute-sanitizer` (`memcheck` and `racecheck`) on every generated stage, benchmarks `N = 512..8192` against cuBLAS & hand-written baselines, and writes `bench/results/core_per_pass.csv`.
+This builds with `-DENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75`, runs all 71 unit tests, runs `compute-sanitizer` (`memcheck` and `racecheck`) on every generated stage (including `float4`), sweeps `N = 512..8192` against cuBLAS & hand-written baselines, writes `bench/results/full_autotuned.csv`, and refreshes the PNG plots via [`bench/plot_results.py`](bench/plot_results.py).
 
 Check your local toolchain versions with `./scripts/setup.sh`.
 
@@ -163,9 +174,9 @@ Check your local toolchain versions with `./scripts/setup.sh`.
 | :--- | :--- | :---: |
 | **M0 — Foundation** (`MKC-001`–`002`) | C++17/CMake build, CPU-only GitHub Actions CI, living docs | ✅ Complete |
 | **M1 — Minimum Compiler** (`MKC-003`–`006`) | Loop-nest IR, deterministic printer & verifier, CUDA backend v1, CPU ref + cuBLAS CSV harness | ✅ Complete |
-| **M2 — Core Optimization Passes** (`MKC-007`–`014`) | Schedule JSON + `sm_75` legality checker, PassManager, 5 AST passes (`tiling`, `thread_mapping`, `smem_staging`, `reg_blocking`, `unrolling`), `compute-sanitizer` & Tesla T4 sweep | ✅ Complete |
-| **M3 — Vectorization, Frontends & Autotuner** (`MKC-015`–`018`) | `float4` vectorized-load pass, C++ builder API, schedule autotuner + cache, `.mkc` mini-language parser | 🚧 Next |
-| **M4 — Analysis & Plots** (`MKC-019`–`020`) | Full autotuned sweep, 4-way comparison plots, `docs/results.md` | ⬜ Planned |
+| **M2 — Core Passes** (`MKC-007`–`014`) | Schedule JSON + `sm_75` legality gate, PassManager, 5 AST passes, `compute-sanitizer` & Tesla T4 sweep | ✅ Complete |
+| **M3 — Vectorize, Frontends & Autotuner** (`MKC-015`–`018`) | `float4` vectorization pass, C++ Builder API, autotuner + JSON cache, `.mkc` recursive-descent parser | ✅ Complete |
+| **M4 — Full Sweep, Plots & Write-Up** (`MKC-019`–`020`) | Full `vec4`/autotuned harness, `plot_results.py` 4-way & per-pass charts, `docs/results.md` | ✅ Complete |
 | **M5 — Stretch Backends & Fusion** (`MKC-021`–`023`) | Epilogue fusion (bias + ReLU), LLVM IR → NVPTX backend, OpenCL backend | ⬜ Planned |
 
 See [`docs/TICKETS.md`](docs/TICKETS.md) for the full ticket-by-ticket tracker.
@@ -221,29 +232,30 @@ Before automating optimizations in `mkc`, `src/kernels/` implements 7 progressiv
 ```text
 .
 ├── CMakeLists.txt              # C++17 CPU-only & optional CUDA (sm_75) build
-├── .github/workflows/ci.yml    # Automated CPU-only CI (Ubuntu & macOS, 54 tests + CLI smoke)
+├── .github/workflows/ci.yml    # Automated CPU-only CI (Ubuntu & macOS, 71 tests + CLI smoke)
 ├── compiler/
-│   ├── ir/                     # Loop-nest IR AST, deterministic printer, structural verifier
-│   ├── passes/                 # Schedule JSON, sm_75 legality gate, PassManager, 5 Core passes
-│   ├── backend/                # Deterministic CUDA C emitter (emit_cuda)
-│   ├── cli/                    # mkc command-line compiler driver
-│   ├── frontend/               # C++ builder API & .mkc text parser (M3)
-│   └── autotune/               # Schedule search & per-size cache (M3)
-├── schedules/
-│   └── default_core.json       # Core schedule (128x128x8 tile, 8x8 thread, unroll_k=8)
+│   ├── ir/                     # Loop-nest IR AST (with f32x4), deterministic printer, verifier
+│   ├── passes/                 # Schedule JSON, sm_75 legality gate, PassManager, 6 AST passes
+│   ├── frontend/               # C++ Builder API (builder.*) & .mkc recursive-descent parser
+│   ├── autotune/               # Legality-pruned schedule autotuner & per-size JSON cache
+│   ├── backend/                # Deterministic CUDA C emitter (emit_cuda, float4 + launch wrapper)
+│   └── cli/                    # mkc CLI (emit-naive, compile, autotune)
+├── examples/
+│   └── gemm_vec4.mkc           # Example .mkc DSL program with inline float4 schedule
+├── schedules/                  # default_core.json, default_vec4.json, small_vec4.json
 ├── bench/
 │   ├── cpu_ref.hpp             # FP64-accumulated CPU reference & tolerance validator
 │   ├── harness.cu              # Integrated CPU ref + cuBLAS + handwritten + mkc CSV harness
-│   └── results/
-│       └── core_per_pass.csv   # Recorded Tesla T4 per-pass benchmark sweep (N=512..8192)
+│   ├── plot_results.py         # Matplotlib 4-way comparison & per-pass speedup plotter
+│   └── results/                # core_per_pass.csv & generated PNG plots
 ├── src/                        # Hand-written SGEMM kernels (01_naive → 08_warptiling) & autotuner
-├── tests/                      # 13 GoogleTest suites (54 tests), golden IR snapshots & CPU IR interpreter
-├── scripts/                    # setup.sh (toolchain check) & run_core_sweep.sh (T4 sweep automation)
-└── docs/                       # PRD.md, compiler.md, TICKETS.md
+├── tests/                      # 17 GoogleTest suites (71 tests), golden IRs & CPU IR interpreter
+├── scripts/                    # setup.sh, run_core_sweep.sh, run_full_sweep.sh
+└── docs/                       # PRD.md, compiler.md, TICKETS.md, results.md
 ```
 
 ---
 
 ## Contributing
 
-Contributions, issues, and benchmark runs on other NVIDIA architectures (`sm_80`, `sm_86`, `sm_89`, `sm_90`) are welcome! Check [`docs/TICKETS.md`](docs/TICKETS.md) for open Milestone M3–M5 tickets (such as `MKC-015` vectorized loads or `MKC-016` C++ Builder API), and make sure `ctest --test-dir build --output-on-failure` passes cleanly before opening a PR.
+Contributions, issues, and benchmark runs on other NVIDIA architectures (`sm_80`, `sm_86`, `sm_89`, `sm_90`) are welcome! Check [`docs/TICKETS.md`](docs/TICKETS.md) for open Milestone M5 stretch tickets (epilogue fusion `MKC-021`, LLVM IR → NVPTX `MKC-022`, OpenCL `MKC-023`), and make sure `ctest --test-dir build --output-on-failure` passes cleanly before opening a PR.
