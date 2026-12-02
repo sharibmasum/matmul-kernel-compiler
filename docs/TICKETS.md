@@ -34,7 +34,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-010` | Thread-mapping pass (`blockIdx` / `threadIdx` binding) | M2 | Core | P1 | ✅ Done | `MKC-009` |
 | `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ✅ Done* | `MKC-010` |
 | `MKC-012` | Register-blocking pass (per-thread `C` tile) | M2 | Core | P1 | ✅ Done | `MKC-011` |
-| `MKC-013` | Inner-loop unrolling pass | M2 | Core | P1 | ⬜ Planned | `MKC-012` |
+| `MKC-013` | Inner-loop unrolling pass | M2 | Core | P1 | ✅ Done | `MKC-012` |
 | `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ⬜ Planned | `MKC-006`, `MKC-013` |
 | `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ⬜ Planned | `MKC-013` |
 | `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ⬜ Planned | `MKC-008` |
@@ -154,9 +154,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/reg_blocking.hpp`](../compiler/passes/reg_blocking.hpp), [`compiler/passes/reg_blocking.cpp`](../compiler/passes/reg_blocking.cpp), [`tests/test_pass_reg_blocking.cpp`](../tests/test_pass_reg_blocking.cpp), [`tests/golden/04_reg_blocking.ir`](../tests/golden/04_reg_blocking.ir).
 
 ### `MKC-013` — Inner-Loop Unrolling Pass
-- **Tier / Pri:** Core / P1 · **PRD:** `FR-10`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-012`
+- **Status:** ✅ Done · **Tier / Pri:** Core / P1 · **PRD:** `FR-10`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-012`
 - **Goal:** Apply schedule-driven `unroll_k` annotations/unrolling to inner compute loops.
-- **Planned Files:** `compiler/passes/unrolling.{hpp,cpp}`, `tests/test_pass_unrolling.cpp`, `tests/golden/05_unrolling.ir`.
+- **Files:** [`compiler/passes/unrolling.hpp`](../compiler/passes/unrolling.hpp), [`compiler/passes/unrolling.cpp`](../compiler/passes/unrolling.cpp), [`compiler/cli/mkc.cpp`](../compiler/cli/mkc.cpp), [`tests/test_pass_unrolling.cpp`](../tests/test_pass_unrolling.cpp), [`tests/golden/05_unrolling.ir`](../tests/golden/05_unrolling.ir).
 
 ### `MKC-014` — Core Tier Benchmark Sweep, Sanitizer & Nsight Profiling
 - **Tier / Pri:** Core / P1 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, §10 · **Depends on:** `MKC-006`, `MKC-013`

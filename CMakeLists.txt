@@ -28,6 +28,7 @@ set(MKC_SOURCES
     compiler/passes/thread_mapping.cpp
     compiler/passes/smem_staging.cpp
     compiler/passes/reg_blocking.cpp
+    compiler/passes/unrolling.cpp
     compiler/backend/cuda_codegen.cpp
 )
 
@@ -123,4 +124,5 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_pass_thread_mapping tests/test_pass_thread_mapping.cpp)
     mkc_add_test(test_pass_smem_staging tests/test_pass_smem_staging.cpp)
     mkc_add_test(test_pass_reg_blocking tests/test_pass_reg_blocking.cpp)
+    mkc_add_test(test_pass_unrolling tests/test_pass_unrolling.cpp)
 endif()
