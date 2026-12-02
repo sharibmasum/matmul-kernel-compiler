@@ -191,7 +191,16 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 7. CUDA C Backend
+## 7. Schedule Autotuner & Per-Size Cache (`MKC-017`)
+*Entry points:* `compiler/autotune/cache.hpp`, `compiler/autotune/cache.cpp`, `compiler/autotune/autotuner.hpp`, `compiler/autotune/autotuner.cpp`, `tests/test_autotuner.cpp`.
+
+- **`generate_legal_candidates()`:** Deterministically enumerates `SearchSpace` (default Tesla T4 space: `tile_m/n ∈ {32, 64, 128}`, `tile_k ∈ {8, 16}`, `thread_m/n ∈ {4, 8}`, `unroll_k ∈ {4, 8}`, `vector_width ∈ {1, 4}`) and prunes **100% of illegal schedules** via `check_schedule_legality()` before any compilation or GPU launch.
+- **`Autotuner::tune()`:** Checks `ScheduleCache` first (`MxNxK` key), compiles & evaluates legal candidates via a pluggable `ScheduleEvaluator` (CPU analytical T4 model or live GPU harness), enforces strict correctness gating (`NFR-01`: invalid candidates are never selected), and persists the winning schedule to deterministic JSON.
+- **CLI (`mkc autotune`):** `mkc autotune --M <m> --N <n> --K <k> [--cache <cache.json>] [--out <best.json>] [--emit-cuda <best.cuh>] [--force]`.
+
+---
+
+## 8. CUDA C Backend
 
 *Entry points:* `compiler/backend/cuda_codegen.hpp`, `compiler/backend/cuda_codegen.cpp`, `compiler/cli/mkc.cpp`.
 

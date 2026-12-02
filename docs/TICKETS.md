@@ -38,7 +38,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ✅ Done | `MKC-006`, `MKC-013` |
 | `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ✅ Done | `MKC-013` |
 | `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ✅ Done | `MKC-008` |
-| `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ⬜ Planned | `MKC-014`, `MKC-015`, `MKC-016` |
+| `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ✅ Done | `MKC-014`, `MKC-015`, `MKC-016` |
 | `MKC-018` | Text mini-language frontend (matmul + schedule parser) | M3 | Full | P2 | ⬜ Planned | `MKC-016` |
 | `MKC-019` | Full autotuned sweep (`N=512–8192`) & 4-way comparison plots | M4 | Full | P2 | ⬜ Planned | `MKC-017` |
 | `MKC-020` | Results write-up (`docs/results.md`) & README update | M4 | Full | P2 | ⬜ Planned | `MKC-019` |
@@ -181,8 +181,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/frontend/builder.hpp`](../compiler/frontend/builder.hpp), [`compiler/frontend/builder.cpp`](../compiler/frontend/builder.cpp), [`tests/test_frontend_builder.cpp`](../tests/test_frontend_builder.cpp).
 
 ### `MKC-017` — Schedule Autotuner & Per-Size Cache
-- **Tier / Pri:** Full / P2 · **PRD:** `FR-15`, §3, §4.3, §9 · **Depends on:** `MKC-014`, `MKC-015`, `MKC-016`
+- **Status:** ✅ Done · **Tier / Pri:** Full / P2 · **PRD:** `FR-15`, §3, §4.3, §9 · **Depends on:** `MKC-014`, `MKC-015`, `MKC-016`
 - **Goal:** Search legal candidate schedules, validate correctness, benchmark survivors, and cache the winning schedule per `(M, N, K)` in JSON.
+- **Files:** [`compiler/autotune/cache.hpp`](../compiler/autotune/cache.hpp), [`compiler/autotune/cache.cpp`](../compiler/autotune/cache.cpp), [`compiler/autotune/autotuner.hpp`](../compiler/autotune/autotuner.hpp), [`compiler/autotune/autotuner.cpp`](../compiler/autotune/autotuner.cpp), [`compiler/cli/mkc.cpp`](../compiler/cli/mkc.cpp), [`tests/test_autotuner.cpp`](../tests/test_autotuner.cpp).
 
 ### `MKC-018` — Text Mini-Language Frontend
 - **Tier / Pri:** Full / P2 · **PRD:** `FR-16`, §2 · **Depends on:** `MKC-016`
