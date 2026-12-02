@@ -189,6 +189,13 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 - Supports both symbolic (`{"M", "K"}`) and concrete (`{64, 32}`) 2D FP32 dimensions, validating rank, inner-`K` match, positive bounds, and distinct buffer names before lowering to `KernelIR`.
 - Runs the full 6-pass `PassManager` (`tiling -> thread_mapping -> smem_staging -> reg_blocking -> unrolling -> vectorize`) and lowers deterministically to CUDA C (`.cuh`).
 
+### 6.2 Text Mini-Language Frontend (`.mkc`, `MKC-018`)
+*Entry points:* `compiler/frontend/parser.hpp`, `compiler/frontend/parser.cpp`, `examples/gemm_vec4.mkc`, `tests/test_frontend_parser.cpp`.
+
+- Recursive-descent lexer and parser reading `.mkc` programs (`kernel <name> { in/out buffers, C = matmul(A, B), optional schedule { ... } }`) with exact `line:col` error diagnostics (`ParseError`).
+- Supports both symbolic (`f32[M, K]`) and concrete (`f32[32, 24]`) dimensions and validates output shape consistency against `A * B`.
+- Exposed via CLI: `./build/mkc compile --input examples/gemm_vec4.mkc --out build/gemm_vec4.cuh` (optional `--schedule <file.json>` overrides any inline schedule).
+
 ---
 
 ## 7. Schedule Autotuner & Per-Size Cache (`MKC-017`)

@@ -39,7 +39,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ✅ Done | `MKC-013` |
 | `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ✅ Done | `MKC-008` |
 | `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ✅ Done | `MKC-014`, `MKC-015`, `MKC-016` |
-| `MKC-018` | Text mini-language frontend (matmul + schedule parser) | M3 | Full | P2 | ⬜ Planned | `MKC-016` |
+| `MKC-018` | Text mini-language frontend (matmul + schedule parser) | M3 | Full | P2 | ✅ Done | `MKC-016` |
 | `MKC-019` | Full autotuned sweep (`N=512–8192`) & 4-way comparison plots | M4 | Full | P2 | ⬜ Planned | `MKC-017` |
 | `MKC-020` | Results write-up (`docs/results.md`) & README update | M4 | Full | P2 | ⬜ Planned | `MKC-019` |
 | `MKC-021` | Stretch: Matmul + bias-add + ReLU fusion pass | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
@@ -186,8 +186,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/autotune/cache.hpp`](../compiler/autotune/cache.hpp), [`compiler/autotune/cache.cpp`](../compiler/autotune/cache.cpp), [`compiler/autotune/autotuner.hpp`](../compiler/autotune/autotuner.hpp), [`compiler/autotune/autotuner.cpp`](../compiler/autotune/autotuner.cpp), [`compiler/cli/mkc.cpp`](../compiler/cli/mkc.cpp), [`tests/test_autotuner.cpp`](../tests/test_autotuner.cpp).
 
 ### `MKC-018` — Text Mini-Language Frontend
-- **Tier / Pri:** Full / P2 · **PRD:** `FR-16`, §2 · **Depends on:** `MKC-016`
+- **Status:** ✅ Done · **Tier / Pri:** Full / P2 · **PRD:** `FR-16`, §2 · **Depends on:** `MKC-016`
 - **Goal:** Recursive-descent parser reading matmul + schedule specs from `.mkc` files with line/column diagnostics.
+- **Files:** [`compiler/frontend/parser.hpp`](../compiler/frontend/parser.hpp), [`compiler/frontend/parser.cpp`](../compiler/frontend/parser.cpp), [`examples/gemm_vec4.mkc`](../examples/gemm_vec4.mkc), [`compiler/cli/mkc.cpp`](../compiler/cli/mkc.cpp), [`tests/test_frontend_parser.cpp`](../tests/test_frontend_parser.cpp).
 
 ---
 
