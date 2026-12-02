@@ -150,7 +150,13 @@ cmake --build build-cuda -j
 - Verified by golden-IR test (`tests/golden/02_thread_mapping.ir`), CUDA codegen assertions, and CPU numeric IR evaluation.
 
 ### 5.3 Shared-Memory Staging (`MKC-011`)
-*Pending.*
+*Entry points:* `compiler/passes/smem_staging.hpp`, `compiler/passes/smem_staging.cpp`, `tests/golden/03_smem_staging.ir`.
+
+- Allocates block-scoped `__shared__` buffers `As[tile_m, tile_k]` and `Bs[tile_k, tile_n]` directly under `(bi, bj)`.
+- Emits coalesced strided cooperative load loops (`load_a`, `load_b`) starting at linear thread ID `ty * threads_x + tx` with `step = threads_per_block` so every legal schedule (including when `threads_per_block > tile_m * tile_k`) executes cleanly with zero out-of-bounds accesses.
+- Rewrites inner compute loads from global `A`/`B` to tile-local shared `As`/`Bs` by stripping the `bi * tile_m`, `ko * tile_k`, and `bj * tile_n` offsets directly on AST expressions.
+- Wraps the inner compute nest inside `ko` with two `sync` (`__syncthreads()`) barriers — after cooperative loads and after inner compute — to prevent both RAW and WAR data races.
+- Verified by golden-IR test (`tests/golden/03_smem_staging.ir`), CUDA codegen assertions, and cooperative CPU IR evaluation (including wide-block edge cases).
 
 ### 5.4 Register Blocking (`MKC-012`)
 *Pending.*
