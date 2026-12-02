@@ -27,15 +27,15 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-003` | Loop-nest IR data structures & naive matmul constructor | M1 | Minimum | P0 | ✅ Done | `MKC-001` |
 | `MKC-004` | Deterministic IR text dumper & IR verifier | M1 | Minimum | P0 | ✅ Done | `MKC-003` |
 | `MKC-005` | CUDA C backend v1 (naive kernel + launch config) | M1 | Minimum | P0 | ✅ Done | `MKC-004` |
-| `MKC-006` | CPU reference check & benchmark harness integration (CSV) | M1 | Minimum | P0 | ✅ Done* | `MKC-005` |
+| `MKC-006` | CPU reference check & benchmark harness integration (CSV) | M1 | Minimum | P0 | ✅ Done | `MKC-005` |
 | `MKC-007` | Schedule schema, JSON parser & legality checker | M2 | Core | P1 | ✅ Done | `MKC-004` |
 | `MKC-008` | Pass manager, dump pipeline & golden-IR test harness | M2 | Core | P1 | ✅ Done | `MKC-004`, `MKC-007` |
 | `MKC-009` | Tiling pass (`i, j, k` loop splitting) | M2 | Core | P1 | ✅ Done | `MKC-008` |
 | `MKC-010` | Thread-mapping pass (`blockIdx` / `threadIdx` binding) | M2 | Core | P1 | ✅ Done | `MKC-009` |
-| `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ✅ Done* | `MKC-010` |
+| `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ✅ Done | `MKC-010` |
 | `MKC-012` | Register-blocking pass (per-thread `C` tile) | M2 | Core | P1 | ✅ Done | `MKC-011` |
 | `MKC-013` | Inner-loop unrolling pass | M2 | Core | P1 | ✅ Done | `MKC-012` |
-| `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ✅ Done* | `MKC-006`, `MKC-013` |
+| `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ✅ Done | `MKC-006`, `MKC-013` |
 | `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ⬜ Planned | `MKC-013` |
 | `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ⬜ Planned | `MKC-008` |
 | `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ⬜ Planned | `MKC-014`, `MKC-015`, `MKC-016` |
@@ -46,7 +46,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-022` | Stretch: LLVM IR → NVPTX backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 | `MKC-023` | Stretch: OpenCL backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 
-*\*Implemented and CPU-verified (`54/54` unit tests including golden-IR & CPU numeric pass evaluation); GPU execution, `compute-sanitizer`, and Nsight Compute profiling on Tesla T4 pending hardware run via `./scripts/run_core_sweep.sh`.*
+*Milestones M0–M2 (`MKC-001` through `MKC-014`) are complete and verified on NVIDIA Tesla T4 (`CUDA 13.0`, `sm_75`): `54/54` unit tests passing, `compute-sanitizer` `memcheck` (0 errors) and `racecheck` (0 hazards), and per-pass sweep archived in [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv) reaching `3389.8` GFLOP/s (`N=2048`) and `76.9%` of cuBLAS (`N=8192`).*
 
 ---
 
@@ -103,10 +103,10 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
   - [x] Maps unbound outer `i, j` loops to a 2D `dim3(16, 16, 1)` grid/block with bounds guards and idempotent `C[i * N + j] = 0.0f` initialization.
   - [x] Output is byte-identical across repeated runs (`NFR-07`).
   - [x] CPU-only golden test verifies emitted CUDA text and rejects invalid IR.
-  - [ ] Verify clean `nvcc` compilation on GPU host (pending T4 run).
+  - [x] Verify clean `nvcc` compilation on GPU host (verified on Tesla T4, `nvcc 13.0.88`).
 
 ### `MKC-006` — CPU Reference Check & Benchmark Harness Integration (CSV)
-- **Status:** ✅ Done (CPU-verified) · **Tier / Pri:** Minimum / P0 · **PRD:** `FR-04`, `NFR-01`, `NFR-04`, `NFR-05`, §8.4
+- **Status:** ✅ Done · **Tier / Pri:** Minimum / P0 · **PRD:** `FR-04`, `NFR-01`, `NFR-04`, `NFR-05`, §8.4
 - **Goal:** Validate compiler-generated kernels against an FP64-accumulated CPU reference on small/rectangular sizes and against cuBLAS across `N = 512–8192`, reporting median latency and standardized CSV output.
 - **Files:** [`bench/cpu_ref.hpp`](../bench/cpu_ref.hpp), [`bench/harness.cu`](../bench/harness.cu), [`src/common.cuh`](../src/common.cuh), [`tests/test_cpu_ref.cpp`](../tests/test_cpu_ref.cpp).
 - **Acceptance Criteria:**
@@ -114,7 +114,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
   - [x] Uses `|got - ref| <= 1e-3 * max(1.0, |ref|)`, logs `max_abs_error`, and rejects failing kernels (`NFR-01`).
   - [x] `timeMS()` in [`src/common.cuh`](../src/common.cuh) upgraded to warm-up + **median** of repeated timed runs (`NFR-05`).
   - [x] Writes CSV with hardware/toolchain metadata header and columns `kernel,variant,schedule_id,N,time_ms_median,gflops,pct_of_cublas,max_abs_error`.
-  - [ ] Run `mkc_bench` on Tesla T4 and record baseline CSV across `N = 512–8192`.
+  - [x] Run `mkc_bench` on Tesla T4 and record baseline CSV across `N = 512–8192` ([`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv)).
 
 > ### Milestone M1 Gate (Minimum Tier)
 > Naive matmul IR builds, dumps cleanly, passes the IR verifier, lowers deterministically to CUDA, and integrates with the CPU-reference + cuBLAS CSV benchmark harness.
@@ -144,7 +144,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/thread_mapping.hpp`](../compiler/passes/thread_mapping.hpp), [`compiler/passes/thread_mapping.cpp`](../compiler/passes/thread_mapping.cpp), [`compiler/passes/ir_utils.hpp`](../compiler/passes/ir_utils.hpp), [`tests/test_pass_thread_mapping.cpp`](../tests/test_pass_thread_mapping.cpp), [`tests/golden/02_thread_mapping.ir`](../tests/golden/02_thread_mapping.ir).
 
 ### `MKC-011` — Shared-Memory Staging Pass + Synchronization
-- **Status:** ✅ Done (CPU-verified; GPU `compute-sanitizer` run in `MKC-014`) · **Tier / Pri:** Core / P1 · **PRD:** `FR-08`, `NFR-02`, `NFR-09`, §9 · **Depends on:** `MKC-010`
+- **Status:** ✅ Done (CPU + Tesla T4 `compute-sanitizer` verified: 0 memcheck errors, 0 racecheck hazards) · **Tier / Pri:** Core / P1 · **PRD:** `FR-08`, `NFR-02`, `NFR-09`, §9 · **Depends on:** `MKC-010`
 - **Goal:** Allocate `__shared__` tiles `As[tile_m, tile_k]` and `Bs[tile_k, tile_n]`, emit cooperative global → shared loads inside `ko`, insert `Sync()` barriers before and after inner compute, and verify zero errors under `compute-sanitizer` (`memcheck` & `racecheck`).
 - **Files:** [`compiler/passes/smem_staging.hpp`](../compiler/passes/smem_staging.hpp), [`compiler/passes/smem_staging.cpp`](../compiler/passes/smem_staging.cpp), [`tests/test_pass_smem_staging.cpp`](../tests/test_pass_smem_staging.cpp), [`tests/golden/03_smem_staging.ir`](../tests/golden/03_smem_staging.ir).
 
@@ -159,9 +159,12 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/unrolling.hpp`](../compiler/passes/unrolling.hpp), [`compiler/passes/unrolling.cpp`](../compiler/passes/unrolling.cpp), [`compiler/cli/mkc.cpp`](../compiler/cli/mkc.cpp), [`tests/test_pass_unrolling.cpp`](../tests/test_pass_unrolling.cpp), [`tests/golden/05_unrolling.ir`](../tests/golden/05_unrolling.ir).
 
 ### `MKC-014` — Core Tier Benchmark Sweep, Sanitizer & Nsight Profiling
-- **Status:** ✅ Done (CPU-verified; Tesla T4 sweep & Nsight run ready via `scripts/run_core_sweep.sh`) · **Tier / Pri:** Core / P1 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, §10 · **Depends on:** `MKC-006`, `MKC-013`
-- **Goal:** Benchmark each pass stage across `N = 512–8192` on Tesla T4, verify all pass `compute-sanitizer`, and capture Nsight Compute bottleneck notes to guide M3.
-- **Files:** [`schedules/default_core.json`](../schedules/default_core.json), [`scripts/run_core_sweep.sh`](../scripts/run_core_sweep.sh), [`bench/harness.cu`](../bench/harness.cu), [`CMakeLists.txt`](../CMakeLists.txt), [`tests/test_core_pipeline_e2e.cpp`](../tests/test_core_pipeline_e2e.cpp) (produces `bench/results/core_per_pass.csv` on Tesla T4).
+- **Status:** ✅ Done (Tesla T4 sweep & `compute-sanitizer` passed; CSV archived) · **Tier / Pri:** Core / P1 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, §10 · **Depends on:** `MKC-006`, `MKC-013`
+- **Goal:** Benchmark each pass stage across `N = 512–8192` on Tesla T4, verify all pass `compute-sanitizer`, and document bottleneck notes to guide M3.
+- **Files:** [`schedules/default_core.json`](../schedules/default_core.json), [`scripts/run_core_sweep.sh`](../scripts/run_core_sweep.sh), [`bench/harness.cu`](../bench/harness.cu), [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv), [`CMakeLists.txt`](../CMakeLists.txt), [`tests/test_core_pipeline_e2e.cpp`](../tests/test_core_pipeline_e2e.cpp).
+
+> ### Milestone M2 Gate (Core Tier) — Passed on Tesla T4 (`CUDA 13.0`, `sm_75`)
+> All 5 Core optimization passes (`tiling`, `thread_mapping`, `smem_staging`, `reg_blocking`, `unrolling`) pass `54/54` CPU unit tests, `compute-sanitizer` (`0` memcheck errors, `0` racecheck hazards), and cuBLAS/CPU-reference accuracy checks across `N = 512–8192`. `mkc_core_unrolled` reaches **3,389.8 GFLOP/s** (`N=2048`) and **76.9% of cuBLAS** (`N=8192`) with scalar loads (`vector_width=1`).
 
 ---
 

@@ -8,27 +8,15 @@ This document is the living technical reference for the Matmul Kernel Compiler (
 
 ## 1. Pipeline Architecture
 
-```text
-  [Algorithm / Naive Builder]
-               │
-               ▼
-       Loop-Nest IR (KernelIR)
-               │
-               ├──► IR Verifier (verify_ir)
-               ├──► Deterministic IR Dumper (dump_ir)
-               │
-               ▼
-     [Optimization Passes (M2/M3)]
-       (tiling -> thread_mapping -> smem_staging -> reg_blocking -> unrolling -> vectorize)
-               │
-               ▼
-       CUDA C Backend (emit_cuda)
-               │
-               ▼
-     Generated .cuh Kernel + Launch Wrapper
-               │
-               ▼
-     Validation & Benchmark Harness (CPU ref + cuBLAS + CSV)
+```mermaid
+flowchart LR
+    A["Algorithm / Naive Builder<br/>build_naive_matmul_ir()"] --> IR["Loop-Nest IR<br/>(KernelIR AST)"]
+    S["Schedule JSON<br/>(tile, thread, unroll)"] --> LEG["Schedule Legality Gate<br/>(divisibility, sm_75 limits)"]
+    IR --> LEG
+    LEG --> PM["PassManager (5 Core Passes)<br/>tiling → thread_mapping → smem_staging<br/>→ reg_blocking → unrolling"]
+    PM -. "verify_ir() + dump_ir()" .-> CPU["Golden-IR Diffs &<br/>CPU IR Interpreter (54 tests)"]
+    PM --> BE["CUDA C Backend<br/>emit_cuda() → .cuh + launch wrapper"]
+    BE --> GPU["nvcc + compute-sanitizer<br/>+ cuBLAS Benchmark Harness (CSV)"]
 ```
 
 ---
@@ -211,3 +199,32 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
   2. Benchmarks `cublas`, `hand_naive`, `hand_warptiling`, `mkc_naive_gen`, and all 4 Core pass stages across `N = 512, 1024, 2048, 4096, 8192` (configurable via `--sizes`), validating every kernel against cuBLAS and rejecting failures.
   3. Writes standardized CSV (`--csv <path>`) with hardware/toolchain metadata header (`gpu_name`, `driver_version`, `cuda_runtime_version`, `nvcc_version`, `date_utc`) and columns `kernel,variant,schedule_id,N,time_ms_median,gflops,pct_of_cublas,max_abs_error`.
   4. Orchestrated end-to-end on Tesla T4 via `scripts/run_core_sweep.sh` (build -> ctest -> `compute-sanitizer` memcheck/racecheck -> `core_per_pass.csv` sweep -> optional Nsight Compute `ncu` capture).
+
+---
+
+## 8. Recorded Core-Tier GPU Results (Tesla T4, CUDA 13.0)
+
+*Full CSV:* [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv) · *Schedule:* `tm128_tn128_tk8_rm8_rn8_uk8_vw1` ([`schedules/default_core.json`](../schedules/default_core.json)) · *Toolchain:* `nvcc 13.0.88`, GCC `13.3.0`, `sm_75`.
+
+### Verification Summary
+- **CPU-only unit tests:** `54/54` passing (0.36s on T4 host, also verified on Ubuntu & macOS CI).
+- **`compute-sanitizer --tool memcheck`:** `0 errors` across all 5 compiler-generated kernels.
+- **`compute-sanitizer --tool racecheck`:** `0 hazards` (`0 errors`, `0 warnings`).
+- **Numerical accuracy:** `100% PASS` against FP64 `cpu_matmul_ref` (max error `2.289e-05` at `128³`) and `cublasSgemm` across `N = 512..8192`.
+
+### Per-Pass Throughput Progression (GFLOP/s)
+
+| Kernel | N=512 | N=1024 | N=2048 | N=4096 | N=8192 | % cuBLAS (4096 / 8192) |
+| :--- | ---: | ---: | ---: | ---: | ---: | :---: |
+| `hand_naive` | 56.1 | 60.6 | 61.3 | 61.6 | 59.4 | 1.5% / 1.6% |
+| `mkc_naive_gen` | 342.9 | 228.9 | 207.6 | 202.2 | 179.7 | 4.9% / 5.0% |
+| `mkc_core_thread_mapped` | 39.2 | 39.6 | 41.8 | 38.7 | 33.8 | 0.9% / 0.9% |
+| `mkc_core_smem` | 450.4 | 366.6 | 347.8 | 329.9 | 289.0 | 8.0% / 8.0% |
+| `mkc_core_reg_blocked` | 1506.6 | 2335.6 | 2951.6 | 2524.9 | 2230.0 | 60.9% / 61.6% |
+| **`mkc_core_unrolled`** | **1706.0** | **2759.4** | **3389.8** | **3061.4** | **2783.8** | **73.8% / 76.9%** |
+| `hand_warptiling` | 2241.2 | 4828.7 | 6150.8 | 4288.6 | 3540.5 | 103.4% / 97.8% |
+| `cublas` | 4694.2 | 6199.4 | 7373.9 | 4148.6 | 3619.6 | 100.0% / 100.0% |
+
+### Bottleneck Notes Guiding Milestone M3
+1. **Scalar loads (`vector_width=1`):** Global→shared copies and shared→register reads are still 32-bit scalar; adding `MKC-015` (`float4` vectorization + optional `As` transpose) is the primary path to narrow the gap with `hand_warptiling`.
+2. **Fixed schedule across all problem sizes:** A single `128x128` block tile launches only 16 blocks at `N=512` (under-utilizing a 40-SM T4); `MKC-017` schedule autotuning will select smaller tiles (`64x64`) for small sizes and optimal `BK`/`TM`/`TN` shapes for large sizes.

@@ -1,0 +1,46 @@
+# gpu_name=Tesla T4
+# driver_version=13.0
+# cuda_runtime_version=13.0
+# nvcc_version=13.0
+# date_utc=2026-12-02T05:48:18Z
+kernel,variant,schedule_id,N,time_ms_median,gflops,pct_of_cublas,max_abs_error
+cublas,vendor,none,512,0.0572,4694.24,100.00,0.000e+00
+hand_naive,handwritten,none,512,4.7888,56.05,1.19,0.000e+00
+hand_warptiling,handwritten,none,512,0.1198,2241.15,47.74,0.000e+00
+mkc_naive_gen,generated,naive,512,0.7829,342.85,7.30,0.000e+00
+mkc_core_thread_mapped,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,512,6.8438,39.22,0.84,0.000e+00
+mkc_core_smem,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,512,0.5960,450.42,9.60,0.000e+00
+mkc_core_reg_blocked,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,512,0.1782,1506.57,32.09,0.000e+00
+mkc_core_unrolled,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,512,0.1573,1706.04,36.34,0.000e+00
+cublas,vendor,none,1024,0.3464,6199.43,100.00,0.000e+00
+hand_naive,handwritten,none,1024,35.4658,60.55,0.98,5.493e-04
+hand_warptiling,handwritten,none,1024,0.4447,4828.67,77.89,5.493e-04
+mkc_naive_gen,generated,naive,1024,9.3816,228.90,3.69,5.493e-04
+mkc_core_thread_mapped,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,1024,54.2352,39.60,0.64,5.493e-04
+mkc_core_smem,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,1024,5.8579,366.60,5.91,5.493e-04
+mkc_core_reg_blocked,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,1024,0.9195,2335.60,37.67,5.493e-04
+mkc_core_unrolled,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,1024,0.7782,2759.41,44.51,5.493e-04
+cublas,vendor,none,2048,2.3298,7373.89,100.00,0.000e+00
+hand_naive,handwritten,none,2048,280.4985,61.25,0.83,1.831e-03
+hand_warptiling,handwritten,none,2048,2.7931,6150.78,83.41,1.831e-03
+mkc_naive_gen,generated,naive,2048,82.7668,207.57,2.81,1.831e-03
+mkc_core_thread_mapped,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,2048,411.2630,41.77,0.57,1.831e-03
+mkc_core_smem,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,2048,49.3916,347.83,4.72,1.831e-03
+mkc_core_reg_blocked,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,2048,5.8204,2951.64,40.03,1.831e-03
+mkc_core_unrolled,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,2048,5.0681,3389.83,45.97,1.831e-03
+cublas,vendor,none,4096,33.1287,4148.64,100.00,0.000e+00
+hand_naive,handwritten,none,4096,2232.6143,61.56,1.48,0.000e+00
+hand_warptiling,handwritten,none,4096,32.0475,4288.60,103.37,0.000e+00
+mkc_naive_gen,generated,naive,4096,679.8594,202.16,4.87,0.000e+00
+mkc_core_thread_mapped,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,4096,3549.2659,38.72,0.93,0.000e+00
+mkc_core_smem,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,4096,416.6412,329.87,7.95,0.000e+00
+mkc_core_reg_blocked,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,4096,54.4325,2524.94,60.86,0.000e+00
+mkc_core_unrolled,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,4096,44.8942,3061.40,73.79,0.000e+00
+cublas,vendor,none,8192,303.7675,3619.58,100.00,0.000e+00
+hand_naive,handwritten,none,8192,18527.0176,59.35,1.64,0.000e+00
+hand_warptiling,handwritten,none,8192,310.5564,3540.46,97.81,0.000e+00
+mkc_naive_gen,generated,naive,8192,6119.5601,179.67,4.96,0.000e+00
+mkc_core_thread_mapped,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,8192,32550.6289,33.78,0.93,0.000e+00
+mkc_core_smem,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,8192,3804.7412,288.98,7.98,0.000e+00
+mkc_core_reg_blocked,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,8192,493.0494,2230.02,61.61,0.000e+00
+mkc_core_unrolled,generated,tm128_tn128_tk8_rm8_rn8_uk8_vw1,8192,394.9654,2783.82,76.91,0.000e+00
