@@ -4,7 +4,9 @@
 #include <memory>
 #include <string>
 
+#include "compiler/autotune/autotuner.hpp"
 #include "compiler/backend/cuda_codegen.hpp"
+#include "compiler/frontend/builder.hpp"
 #include "compiler/ir/ir.hpp"
 #include "compiler/ir/printer.hpp"
 #include "compiler/ir/verifier.hpp"
@@ -27,7 +29,11 @@ void print_usage(const char* prog) {
               << "  " << prog
               << " compile --schedule <schedule.json> [--name <kernel_name>]"
               << " [--M <m>] [--N <n>] [--K <k>] [--stop-after <pass>]"
-              << " [--dump-dir <dir>] [--dump-ir <file.ir>] [--out <file.cuh>]\n";
+              << " [--dump-dir <dir>] [--dump-ir <file.ir>] [--out <file.cuh>]\n"
+              << "  " << prog
+              << " autotune --M <m> --N <n> --K <k> [--cache <cache.json>]"
+              << " [--out <best_schedule.json>] [--emit-cuda <file.cuh>]"
+              << " [--name <kernel_name>] [--max-candidates <n>] [--force]\n";
 }
 
 bool write_text_file(const std::string& path, const std::string& content) {
@@ -202,6 +208,92 @@ int run_compile(int argc, char** argv) {
     return 0;
 }
 
+int run_autotune(int argc, char** argv) {
+    int M = 0;
+    int N = 0;
+    int K = 0;
+    std::string cache_path;
+    std::string out_sched_path;
+    std::string emit_cuda_path;
+    std::string kernel_name = "matmul_autotuned_gen";
+    size_t max_candidates = 0;
+    bool force_retune = false;
+
+    for (int i = 2; i < argc; ++i) {
+        std::string arg = argv[i];
+        auto next_val = [&](const std::string& flag) -> std::string {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: missing value for " << flag << "\n";
+                std::exit(1);
+            }
+            return argv[++i];
+        };
+
+        if (arg == "--M") {
+            M = std::stoi(next_val(arg));
+        } else if (arg == "--N") {
+            N = std::stoi(next_val(arg));
+        } else if (arg == "--K") {
+            K = std::stoi(next_val(arg));
+        } else if (arg == "--cache") {
+            cache_path = next_val(arg);
+        } else if (arg == "--out") {
+            out_sched_path = next_val(arg);
+        } else if (arg == "--emit-cuda") {
+            emit_cuda_path = next_val(arg);
+        } else if (arg == "--name") {
+            kernel_name = next_val(arg);
+        } else if (arg == "--max-candidates") {
+            max_candidates = static_cast<size_t>(std::stoul(next_val(arg)));
+        } else if (arg == "--force") {
+            force_retune = true;
+        } else {
+            std::cerr << "Error: unknown argument '" << arg << "'\n";
+            print_usage(argv[0]);
+            return 1;
+        }
+    }
+
+    if (M <= 0 || N <= 0 || K <= 0) {
+        std::cerr << "Error: 'autotune' requires positive --M, --N, and --K\n";
+        print_usage(argv[0]);
+        return 1;
+    }
+
+    auto expr = mkc::frontend::matmul(mkc::frontend::Buffer("A", {M, K}),
+                                      mkc::frontend::Buffer("B", {K, N}));
+    mkc::autotune::AutotuneOptions opts;
+    opts.cache_path = cache_path;
+    opts.max_candidates = max_candidates;
+    opts.force_retune = force_retune;
+
+    mkc::autotune::Autotuner tuner;
+    auto res = tuner.tune(expr, M, N, K, opts, mkc::autotune::make_analytical_t4_evaluator(M, N, K));
+    if (!res.ok) {
+        std::cerr << "Autotune failed: " << res.error << "\n";
+        return 2;
+    }
+
+    std::string sched_json = mkc::passes::serialize_schedule_json(res.best_schedule);
+    if (!out_sched_path.empty()) {
+        if (!write_text_file(out_sched_path, sched_json)) {
+            return 3;
+        }
+    } else {
+        std::cout << sched_json;
+    }
+
+    if (!emit_cuda_path.empty()) {
+        mkc::frontend::CompileOptions copts;
+        copts.kernel_name = kernel_name;
+        auto compiled = mkc::frontend::compile(expr, res.best_schedule, copts);
+        if (!write_text_file(emit_cuda_path, compiled.cuda_source)) {
+            return 3;
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -220,6 +312,9 @@ int main(int argc, char** argv) {
     }
     if (cmd == "compile") {
         return run_compile(argc, argv);
+    }
+    if (cmd == "autotune") {
+        return run_autotune(argc, argv);
     }
 
     std::cerr << "Error: unknown subcommand '" << cmd << "'\n";
