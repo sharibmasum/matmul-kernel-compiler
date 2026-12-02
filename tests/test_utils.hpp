@@ -296,6 +296,38 @@ inline void eval_stmt_single_thread(const ir::StmtPtr& stmt,
         for (const auto& idx : st->indices) {
             idxs.push_back(eval_int_expr(idx, env, shared));
         }
+        if (st->vector_width > 1) {
+            const auto* ld = std::get_if<ir::Load>(&st->value->node);
+            if (!ld || ld->vector_width != st->vector_width) {
+                throw std::runtime_error("IR eval: vectorized store requires matching vector load");
+            }
+            std::vector<int64_t> src_idxs;
+            src_idxs.reserve(ld->indices.size());
+            for (const auto& idx : ld->indices) {
+                src_idxs.push_back(eval_int_expr(idx, env, shared));
+            }
+            const RuntimeBuffer* src_buf = nullptr;
+            if (auto it = env.reg_buffers.find(ld->buffer); it != env.reg_buffers.end()) {
+                src_buf = &it->second;
+            } else if (auto it = shared.shared_buffers.find(ld->buffer);
+                       it != shared.shared_buffers.end()) {
+                src_buf = &it->second;
+            } else if (auto it = shared.global_buffers.find(ld->buffer);
+                       it != shared.global_buffers.end()) {
+                src_buf = &it->second;
+            } else {
+                throw std::runtime_error("IR eval: unknown buffer '" + ld->buffer + "'");
+            }
+            RuntimeBuffer& dst_buf = lookup_writable_buffer(st->buffer, env, shared);
+            for (int lane = 0; lane < st->vector_width; ++lane) {
+                auto dst_lane = idxs;
+                auto src_lane = src_idxs;
+                dst_lane.back() += lane;
+                src_lane.back() += lane;
+                dst_buf.at(dst_lane) = src_buf->read(src_lane);
+            }
+            return;
+        }
         float val = eval_float_expr(st->value, env, shared);
         lookup_writable_buffer(st->buffer, env, shared).at(idxs) = val;
         return;

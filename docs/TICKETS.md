@@ -36,7 +36,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-012` | Register-blocking pass (per-thread `C` tile) | M2 | Core | P1 | ✅ Done | `MKC-011` |
 | `MKC-013` | Inner-loop unrolling pass | M2 | Core | P1 | ✅ Done | `MKC-012` |
 | `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ✅ Done | `MKC-006`, `MKC-013` |
-| `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ⬜ Planned | `MKC-013` |
+| `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ✅ Done | `MKC-013` |
 | `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ⬜ Planned | `MKC-008` |
 | `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ⬜ Planned | `MKC-014`, `MKC-015`, `MKC-016` |
 | `MKC-018` | Text mini-language frontend (matmul + schedule parser) | M3 | Full | P2 | ⬜ Planned | `MKC-016` |
@@ -171,8 +171,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 ## Milestone M3 — Vectorization, Frontends & Autotuner (Full / P2)
 
 ### `MKC-015` — Vectorized-Load Pass (`float4`)
-- **Tier / Pri:** Full / P2 · **PRD:** `FR-13`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-013`
+- **Status:** ✅ Done · **Tier / Pri:** Full / P2 · **PRD:** `FR-13`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-013`
 - **Goal:** Vectorize contiguous width-4 global → shared loads (and optional `C` stores) to `FP32x4` / `float4` when `vector_width == 4` and alignment holds.
+- **Files:** [`compiler/passes/vectorize.hpp`](../compiler/passes/vectorize.hpp), [`compiler/passes/vectorize.cpp`](../compiler/passes/vectorize.cpp), [`compiler/ir/ir.hpp`](../compiler/ir/ir.hpp), [`compiler/backend/cuda_codegen.cpp`](../compiler/backend/cuda_codegen.cpp), [`tests/test_pass_vectorize.cpp`](../tests/test_pass_vectorize.cpp), [`tests/golden/06_vectorize.ir`](../tests/golden/06_vectorize.ir).
 
 ### `MKC-016` — C++ Builder-API Frontend
 - **Tier / Pri:** Full / P2 · **PRD:** `FR-14`, §8.1 · **Depends on:** `MKC-008`

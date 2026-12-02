@@ -70,7 +70,7 @@ const char* cuda_binding_expr(ir::ThreadBinding b) {
 class CudaEmitter {
    public:
     CudaEmitter(const ir::KernelIR& kernel, const CudaCodegenOptions& opts)
-        : kernel_(kernel), opts_(opts) {
+        : kernel_(kernel), opts_(opts), has_vectorized_(has_vectorized_access(kernel.root)) {
         for (const auto& b : kernel_.inputs) {
             buffers_.emplace(b.name, b);
         }
@@ -95,8 +95,30 @@ class CudaEmitter {
    private:
     const ir::KernelIR& kernel_;
     CudaCodegenOptions opts_;
+    bool has_vectorized_ = false;
     std::map<std::string, ir::Buffer> buffers_;
     std::ostringstream out_;
+
+    static bool has_vectorized_access(const ir::StmtPtr& stmt) {
+        bool found = false;
+        ir::walk_stmt(
+            stmt,
+            [&](const ir::Stmt& s) {
+                if (const auto* st = std::get_if<ir::Store>(&s.node)) {
+                    if (st->vector_width > 1) {
+                        found = true;
+                    }
+                }
+            },
+            [&](const ir::Expr& e) {
+                if (const auto* ld = std::get_if<ir::Load>(&e.node)) {
+                    if (ld->vector_width > 1) {
+                        found = true;
+                    }
+                }
+            });
+        return found;
+    }
 
     void indent(int level) {
         for (int i = 0; i < level; ++i) {
@@ -166,6 +188,30 @@ class CudaEmitter {
             return parens ? "(" + res + ")" : res;
         }
         if (const auto* ld = std::get_if<ir::Load>(&expr->node)) {
+            if (ld->vector_width == 4) {
+                const auto& buf = buffers_.at(ld->buffer);
+                if (buf.scope == ir::MemoryScope::Register) {
+                    // Build make_float4(...) without taking the address of a register array so
+                    // nvcc keeps register tiles in hardware registers with zero local-mem spills.
+                    std::ostringstream vec_out;
+                    vec_out << "make_float4(";
+                    for (int lane = 0; lane < 4; ++lane) {
+                        if (lane > 0) {
+                            vec_out << ", ";
+                        }
+                        std::vector<ir::ExprPtr> lane_indices = ld->indices;
+                        if (lane > 0 && !lane_indices.empty()) {
+                            lane_indices.back() =
+                                ir::make_add(lane_indices.back(), ir::make_int(lane));
+                        }
+                        vec_out << emit_buffer_access(ld->buffer, lane_indices);
+                    }
+                    vec_out << ")";
+                    return vec_out.str();
+                }
+                return "reinterpret_cast<const float4*>(&" +
+                       emit_buffer_access(ld->buffer, ld->indices) + ")[0]";
+            }
             return emit_buffer_access(ld->buffer, ld->indices);
         }
         return "0";
@@ -252,8 +298,14 @@ class CudaEmitter {
         }
         if (const auto* st = std::get_if<ir::Store>(&stmt->node)) {
             indent(level);
-            out_ << emit_buffer_access(st->buffer, st->indices) << " = " << emit_expr(st->value)
-                 << ";\n";
+            if (st->vector_width == 4) {
+                out_ << "reinterpret_cast<float4*>(&"
+                     << emit_buffer_access(st->buffer, st->indices) << ")[0] = "
+                     << emit_expr(st->value) << ";\n";
+            } else {
+                out_ << emit_buffer_access(st->buffer, st->indices) << " = "
+                     << emit_expr(st->value) << ";\n";
+            }
             return;
         }
         if (const auto* acc = std::get_if<ir::Accumulate>(&stmt->node)) {
@@ -266,6 +318,9 @@ class CudaEmitter {
             buffers_.emplace(alloc->buffer.name, alloc->buffer);
             indent(level);
             if (alloc->buffer.scope == ir::MemoryScope::Shared) {
+                if (has_vectorized_) {
+                    out_ << "alignas(16) ";
+                }
                 out_ << "__shared__ ";
             }
             out_ << cuda_type(alloc->buffer.dtype) << " " << alloc->buffer.name;

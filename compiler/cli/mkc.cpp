@@ -15,6 +15,7 @@
 #include "compiler/passes/thread_mapping.hpp"
 #include "compiler/passes/tiling.hpp"
 #include "compiler/passes/unrolling.hpp"
+#include "compiler/passes/vectorize.hpp"
 
 namespace {
 
@@ -172,6 +173,7 @@ int run_compile(int argc, char** argv) {
     pm.add_pass(std::make_unique<mkc::passes::SmemStagingPass>());
     pm.add_pass(std::make_unique<mkc::passes::RegBlockingPass>());
     pm.add_pass(std::make_unique<mkc::passes::UnrollingPass>());
+    pm.add_pass(std::make_unique<mkc::passes::VectorizePass>());
 
     mkc::passes::PassManagerOptions opts;
     opts.dump_dir = dump_dir;

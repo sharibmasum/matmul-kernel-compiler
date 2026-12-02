@@ -78,6 +78,9 @@ void write_expr(std::ostringstream& out, const ExprPtr& expr, int parent_prec = 
             write_expr(out, ld->indices[i], 0);
         }
         out << "]";
+        if (ld->vector_width > 1) {
+            out << "<f32x" << ld->vector_width << ">";
+        }
     }
 }
 
@@ -135,7 +138,11 @@ void write_stmt(std::ostringstream& out, const StmtPtr& stmt, int indent) {
             }
             write_expr(out, st->indices[i], 0);
         }
-        out << "] = ";
+        out << "]";
+        if (st->vector_width > 1) {
+            out << "<f32x" << st->vector_width << ">";
+        }
+        out << " = ";
         write_expr(out, st->value, 0);
         out << "\n";
     } else if (const auto* acc = std::get_if<Accumulate>(&stmt->node)) {

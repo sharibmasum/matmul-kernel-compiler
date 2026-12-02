@@ -171,7 +171,12 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 - Verified by golden-IR test (`tests/golden/05_unrolling.ir`), CUDA codegen assertions, determinism checks, and full 5-pass CPU numeric IR evaluation.
 
 ### 5.6 Vectorized Loads (`MKC-015`)
-*Pending.*
+*Entry points:* `compiler/passes/vectorize.hpp`, `compiler/passes/vectorize.cpp`, `tests/golden/06_vectorize.ir`.
+
+- When `schedule.vector_width == 1`, acts as a clean no-op (preserving all scalar Core IR dumps and generated CUDA kernels).
+- When `schedule.vector_width == 4`, transforms contiguous width-4 cooperative global → shared loads (`load_a`, `load_b`) into explicit `<f32x4>` (`Load`/`Store` with `vector_width = 4`), cutting cooperative load loop trip counts by 4×.
+- When `schedule.thread_n % 4 == 0`, also vectorizes the post-`ko` global `C` write-back epilogue (`tn step 4`) using `make_float4(...)` in CUDA codegen so `nvcc` keeps `C_reg` in hardware registers with zero local-memory spills while emitting 128-bit `STG.E.128` stores.
+- `emit_cuda()` emits `alignas(16) __shared__` on shared tiles whenever vectorized accesses are present, and `verify_ir()` + `eval_gemm_ir()` validate and execute every vector lane on CPU.
 
 ---
 

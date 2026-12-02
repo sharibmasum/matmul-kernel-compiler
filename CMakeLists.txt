@@ -29,6 +29,7 @@ set(MKC_SOURCES
     compiler/passes/smem_staging.cpp
     compiler/passes/reg_blocking.cpp
     compiler/passes/unrolling.cpp
+    compiler/passes/vectorize.cpp
     compiler/backend/cuda_codegen.cpp
 )
 
@@ -165,5 +166,6 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_pass_smem_staging tests/test_pass_smem_staging.cpp)
     mkc_add_test(test_pass_reg_blocking tests/test_pass_reg_blocking.cpp)
     mkc_add_test(test_pass_unrolling tests/test_pass_unrolling.cpp)
+    mkc_add_test(test_pass_vectorize tests/test_pass_vectorize.cpp)
     mkc_add_test(test_core_pipeline_e2e tests/test_core_pipeline_e2e.cpp)
 endif()
