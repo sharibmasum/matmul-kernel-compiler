@@ -142,7 +142,12 @@ cmake --build build-cuda -j
 - Verified by golden-IR test (`tests/golden/01_tiling.ir`) and CPU-only numeric IR evaluation against `cpu_matmul_ref()`.
 
 ### 5.2 Thread Mapping (`MKC-010`)
-*Pending.*
+*Entry points:* `compiler/passes/thread_mapping.hpp`, `compiler/passes/thread_mapping.cpp`, `tests/golden/02_thread_mapping.ir`.
+
+- Binds `bi -> block.y` and `bj -> block.x`, and populates `KernelIR::launch_config` with `grid = (N / tile_n, M / tile_m, 1)` and `block = (tile_n / thread_n, tile_m / thread_m, 1)`.
+- Splits `ti` and `tj` into thread-bound loops `ty [thread.y]` and `tx [thread.x]` hoisted above `ko` (coalescing row-major columns `j` along `threadIdx.x`) plus per-thread micro-tile loops `tm in 0..thread_m` and `tn in 0..thread_n`.
+- Emits an idempotent per-thread `C[...] = 0.0` prologue before `ko` so repeated timing launches produce exact results even before register blocking runs.
+- Verified by golden-IR test (`tests/golden/02_thread_mapping.ir`), CUDA codegen assertions, and CPU numeric IR evaluation.
 
 ### 5.3 Shared-Memory Staging (`MKC-011`)
 *Pending.*

@@ -25,6 +25,7 @@ set(MKC_SOURCES
     compiler/passes/legality.cpp
     compiler/passes/pass_manager.cpp
     compiler/passes/tiling.cpp
+    compiler/passes/thread_mapping.cpp
     compiler/backend/cuda_codegen.cpp
 )
 
@@ -117,4 +118,5 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_legality tests/test_legality.cpp)
     mkc_add_test(test_pass_manager tests/test_pass_manager.cpp)
     mkc_add_test(test_pass_tiling tests/test_pass_tiling.cpp)
+    mkc_add_test(test_pass_thread_mapping tests/test_pass_thread_mapping.cpp)
 endif()
