@@ -116,7 +116,15 @@ cmake --build build-cuda -j
 
 ## 5. Optimization Passes
 
-*(Sections reserved for Milestone M2 / M3 passes)*
+### 5.0 Schedule Schema & Legality Checker (`MKC-007`)
+*Entry points:* `compiler/passes/schedule.hpp`, `compiler/passes/schedule.cpp`, `compiler/passes/legality.hpp`, `compiler/passes/legality.cpp`.
+
+- **`mkc::passes::Schedule`**: Decouples schedule parameters (`tile_m`, `tile_n`, `tile_k`, `thread_m`, `thread_n`, `unroll_k`, `vector_width`) from the algorithm IR. Provides deterministic JSON parsing (`parse_schedule_json`, `load_schedule_file`), serialization (`serialize_schedule_json`), and compact `Schedule::id()` identifiers.
+- **`check_schedule_legality(sched, M, N, K, limits)`**: Validates schedules before any pass runs:
+  - Positivity of all schedule parameters and non-negative problem dimensions.
+  - Divisibility: `tile_m % thread_m == 0`, `tile_n % thread_n == 0`, `unroll_k <= tile_k && tile_k % unroll_k == 0`, and concrete problem dimension divisibility (`M % tile_m == 0`, `N % tile_n == 0`, `K % tile_k == 0` when specified).
+  - Vector width: `vector_width ∈ {1, 4}`, with `tile_k % 4 == 0` and `tile_n % 4 == 0` when `vector_width == 4`.
+  - Hardware limits (Tesla T4 `sm_75` defaults): `(tile_m / thread_m) * (tile_n / thread_n) <= 1024` threads/block and `(tile_m * tile_k + tile_k * tile_n) * 4 <= 49152` bytes of static shared memory.
 
 ### 5.1 Tiling (`MKC-009`)
 *Pending.*
