@@ -126,6 +126,12 @@ cmake --build build-cuda -j
   - Vector width: `vector_width ∈ {1, 4}`, with `tile_k % 4 == 0` and `tile_n % 4 == 0` when `vector_width == 4`.
   - Hardware limits (Tesla T4 `sm_75` defaults): `(tile_m / thread_m) * (tile_n / thread_n) <= 1024` threads/block and `(tile_m * tile_k + tile_k * tile_n) * 4 <= 49152` bytes of static shared memory.
 
+### 5.0.1 Pass Manager & Golden-IR Test Harness (`MKC-008`)
+*Entry points:* `compiler/passes/pass_manager.hpp`, `compiler/passes/pass_manager.cpp`, `tests/test_utils.hpp`, `tests/golden/README.md`.
+
+- **`Pass` & `PassManager`**: Executes registered IR-to-IR passes sequentially. Before any pass runs, `PassManager::run()` validates `stop_after`, runs `check_schedule_legality()`, and runs `verify_ir()` on the initial IR. After every pass, it runs `verify_ir()` and captures deterministic numbered IR dumps (`00_initial.ir`, `01_<pass>.ir`, ...), optionally writing them to `dump_dir` and supporting stopping after any named pass (`stop_after`).
+- **Golden-IR & CPU Numeric Test Harness (`tests/test_utils.hpp`)**: Provides `expect_matches_golden_ir()` with unified line-by-line diffs (`NFR-02`, `NFR-03`) plus `eval_gemm_ir()`, a cooperative CPU-only IR interpreter simulating blocks, threads, shared memory, registers, and `sync` barriers so every pass is numerically verified against `cpu_matmul_ref()` without requiring a GPU (`NFR-01`).
+
 ### 5.1 Tiling (`MKC-009`)
 *Pending.*
 
