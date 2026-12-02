@@ -7,6 +7,7 @@
 #include "compiler/autotune/autotuner.hpp"
 #include "compiler/backend/cuda_codegen.hpp"
 #include "compiler/backend/llvm_nvptx_codegen.hpp"
+#include "compiler/backend/opencl_codegen.hpp"
 #include "compiler/frontend/builder.hpp"
 #include "compiler/frontend/parser.hpp"
 #include "compiler/ir/ir.hpp"
@@ -28,11 +29,11 @@ void print_usage(const char* prog) {
     std::cerr << "Usage:\n"
               << "  " << prog
               << " emit-naive [--name <kernel_name>] [--M <m>] [--N <n>] [--K <k>]"
-              << " [--target <cuda|llvm-nvptx>] [--out <file>] [--dump-ir <file.ir>]\n"
+              << " [--target <cuda|llvm-nvptx|opencl>] [--out <file>] [--dump-ir <file.ir>]\n"
               << "  " << prog
               << " compile [--input <file.mkc>] [--schedule <schedule.json>] [--name <kernel_name>]"
               << " [--M <m>] [--N <n>] [--K <k>] [--fuse <none|bias|relu|bias_relu>]"
-              << " [--target <cuda|llvm-nvptx>] [--stop-after <pass>]"
+              << " [--target <cuda|llvm-nvptx|opencl>] [--stop-after <pass>]"
               << " [--dump-dir <dir>] [--dump-ir <file.ir>] [--out <file>]\n"
               << "  " << prog
               << " autotune --M <m> --N <n> --K <k> [--cache <cache.json>]"
@@ -57,8 +58,11 @@ std::string emit_for_target(const mkc::ir::KernelIR& kernel, const std::string& 
     if (target == "llvm-nvptx" || target == "nvptx" || target == "llvm") {
         return mkc::backend::emit_llvm_nvptx(kernel);
     }
+    if (target == "opencl" || target == "cl") {
+        return mkc::backend::emit_opencl(kernel);
+    }
     throw std::runtime_error("Unknown backend target '" + target +
-                             "' (expected cuda or llvm-nvptx)");
+                             "' (expected cuda, llvm-nvptx, or opencl)");
 }
 
 int run_emit_naive(int argc, char** argv) {

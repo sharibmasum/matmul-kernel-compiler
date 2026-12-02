@@ -44,7 +44,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-020` | Results write-up (`docs/results.md`) & README update | M4 | Full | P2 | ✅ Done | `MKC-019` |
 | `MKC-021` | Stretch: Matmul + bias-add + ReLU fusion pass | M5 | Stretch | P3 | ✅ Done | `MKC-015` |
 | `MKC-022` | Stretch: LLVM IR → NVPTX backend | M5 | Stretch | P3 | ✅ Done | `MKC-015` |
-| `MKC-023` | Stretch: OpenCL backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
+| `MKC-023` | Stretch: OpenCL backend | M5 | Stretch | P3 | ✅ Done | `MKC-015` |
 
 *Milestones M0–M2 (`MKC-001` through `MKC-014`) are complete and verified on NVIDIA Tesla T4 (`CUDA 13.0`, `sm_75`): `54/54` unit tests passing, `compute-sanitizer` `memcheck` (0 errors) and `racecheck` (0 hazards), and per-pass sweep archived in [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv) reaching `3389.8` GFLOP/s (`N=2048`) and `76.9%` of cuBLAS (`N=8192`).*
 
@@ -215,4 +215,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 
 - **`MKC-021` — Matmul + Bias-Add + ReLU Fusion Pass** (`FR-18`, ✅ Done): Fuses row-broadcast bias addition and ReLU (`BinOp::Max` → `fmaxf`) into `C_reg` prior to global write-back, composing cleanly with `float4` stores ([`compiler/passes/fusion.hpp`](../compiler/passes/fusion.hpp), [`tests/golden/07_fusion_bias_relu.ir`](../tests/golden/07_fusion_bias_relu.ir), [`tests/test_pass_fusion.cpp`](../tests/test_pass_fusion.cpp)).
 - **`MKC-022` — LLVM IR → NVPTX Backend** (`FR-19`, ✅ Done): Lowers verified `KernelIR` directly into opaque-pointer LLVM IR (`nvptx64-nvidia-cuda`) with NVVM intrinsics, `addrspace(1/3)`, `<4 x float>` vector ops, `!llvm.loop.unroll.count`, and `!nvvm.annotations` ([`compiler/backend/llvm_nvptx_codegen.hpp`](../compiler/backend/llvm_nvptx_codegen.hpp), [`tests/test_llvm_nvptx_codegen.cpp`](../tests/test_llvm_nvptx_codegen.cpp)).
-- **`MKC-023` — OpenCL Backend** (`FR-20`): Lower the same post-pass IR to OpenCL C (`__kernel`, `__local`, `barrier`) without modifying any optimization pass.
+- **`MKC-023` — OpenCL Backend** (`FR-20`, ✅ Done — live-verified on Apple M1 Pro GPU with `0.000e+00` max error): Lowers the exact same post-pass IR to portable OpenCL C 1.2+ (`__kernel`, `__local`, `barrier(CLK_LOCAL_MEM_FENCE)`, `vload4`/`vstore4`, `fmax`) with optional live desktop OpenCL runner ([`compiler/backend/opencl_codegen.hpp`](../compiler/backend/opencl_codegen.hpp), [`bench/opencl_runner.cpp`](../bench/opencl_runner.cpp), [`tests/test_opencl_codegen.cpp`](../tests/test_opencl_codegen.cpp)).
+
+> ### Milestone M5 Gate (Stretch Tier / P3) — Complete
+> All 23 roadmap tickets (`MKC-001` through `MKC-023`) are complete: 7 composable IR passes (including `float4` vectorization and matmul + bias-add + ReLU epilogue fusion), 2 frontends (C++ Builder API + `.mkc` DSL), legality-pruned schedule autotuner with JSON cache, and **3 independent codegen backends** (CUDA C, LLVM IR → NVPTX, and OpenCL C).

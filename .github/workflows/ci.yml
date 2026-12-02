@@ -39,6 +39,8 @@ jobs:
           test -s build/ci_vec4.cuh
           ./build/mkc compile --input examples/gemm_vec4.mkc --fuse bias_relu --target llvm-nvptx --out build/ci_nvptx.ll
           test -s build/ci_nvptx.ll
+          ./build/mkc compile --input examples/gemm_vec4.mkc --fuse bias_relu --target opencl --out build/ci_opencl.cl
+          test -s build/ci_opencl.cl
           ./build/mkc autotune --M 512 --N 512 --K 512 --cache build/ci_cache.json --out build/ci_best.json
           test -s build/ci_cache.json
           test -s build/ci_best.json
