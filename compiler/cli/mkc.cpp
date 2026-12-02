@@ -6,6 +6,7 @@
 
 #include "compiler/autotune/autotuner.hpp"
 #include "compiler/backend/cuda_codegen.hpp"
+#include "compiler/backend/llvm_nvptx_codegen.hpp"
 #include "compiler/frontend/builder.hpp"
 #include "compiler/frontend/parser.hpp"
 #include "compiler/ir/ir.hpp"
@@ -27,11 +28,12 @@ void print_usage(const char* prog) {
     std::cerr << "Usage:\n"
               << "  " << prog
               << " emit-naive [--name <kernel_name>] [--M <m>] [--N <n>] [--K <k>]"
-              << " [--out <file.cuh>] [--dump-ir <file.ir>]\n"
+              << " [--target <cuda|llvm-nvptx>] [--out <file>] [--dump-ir <file.ir>]\n"
               << "  " << prog
               << " compile [--input <file.mkc>] [--schedule <schedule.json>] [--name <kernel_name>]"
               << " [--M <m>] [--N <n>] [--K <k>] [--fuse <none|bias|relu|bias_relu>]"
-              << " [--stop-after <pass>] [--dump-dir <dir>] [--dump-ir <file.ir>] [--out <file.cuh>]\n"
+              << " [--target <cuda|llvm-nvptx>] [--stop-after <pass>]"
+              << " [--dump-dir <dir>] [--dump-ir <file.ir>] [--out <file>]\n"
               << "  " << prog
               << " autotune --M <m> --N <n> --K <k> [--cache <cache.json>]"
               << " [--out <best_schedule.json>] [--emit-cuda <file.cuh>]"
@@ -48,10 +50,22 @@ bool write_text_file(const std::string& path, const std::string& content) {
     return ofs.good();
 }
 
+std::string emit_for_target(const mkc::ir::KernelIR& kernel, const std::string& target) {
+    if (target == "cuda" || target.empty()) {
+        return mkc::backend::emit_cuda(kernel);
+    }
+    if (target == "llvm-nvptx" || target == "nvptx" || target == "llvm") {
+        return mkc::backend::emit_llvm_nvptx(kernel);
+    }
+    throw std::runtime_error("Unknown backend target '" + target +
+                             "' (expected cuda or llvm-nvptx)");
+}
+
 int run_emit_naive(int argc, char** argv) {
     std::string kernel_name = "matmul_naive_gen";
     std::string out_path;
     std::string dump_ir_path;
+    std::string target = "cuda";
     int M = 0;
     int N = 0;
     int K = 0;
@@ -72,6 +86,8 @@ int run_emit_naive(int argc, char** argv) {
             out_path = next_val(arg);
         } else if (arg == "--dump-ir") {
             dump_ir_path = next_val(arg);
+        } else if (arg == "--target") {
+            target = next_val(arg);
         } else if (arg == "--M") {
             M = std::stoi(next_val(arg));
         } else if (arg == "--N") {
@@ -102,13 +118,19 @@ int run_emit_naive(int argc, char** argv) {
         }
     }
 
-    std::string cuda_src = mkc::backend::emit_cuda(kernel);
+    std::string generated_src;
+    try {
+        generated_src = emit_for_target(kernel, target);
+    } catch (const std::exception& ex) {
+        std::cerr << "Error: " << ex.what() << "\n";
+        return 2;
+    }
     if (!out_path.empty()) {
-        if (!write_text_file(out_path, cuda_src)) {
+        if (!write_text_file(out_path, generated_src)) {
             return 3;
         }
     } else {
-        std::cout << cuda_src;
+        std::cout << generated_src;
     }
     return 0;
 }
@@ -122,6 +144,7 @@ int run_compile(int argc, char** argv) {
     std::string dump_ir_path;
     std::string out_path;
     std::string fuse_kind_str;
+    std::string target = "cuda";
     int M = 0;
     int N = 0;
     int K = 0;
@@ -152,6 +175,8 @@ int run_compile(int argc, char** argv) {
             out_path = next_val(arg);
         } else if (arg == "--fuse") {
             fuse_kind_str = next_val(arg);
+        } else if (arg == "--target") {
+            target = next_val(arg);
         } else if (arg == "--M") {
             M = std::stoi(next_val(arg));
         } else if (arg == "--N") {
@@ -248,13 +273,19 @@ int run_compile(int argc, char** argv) {
         }
     }
 
-    std::string cuda_src = mkc::backend::emit_cuda(kernel);
+    std::string generated_src;
+    try {
+        generated_src = emit_for_target(kernel, target);
+    } catch (const std::exception& ex) {
+        std::cerr << "Error: " << ex.what() << "\n";
+        return 2;
+    }
     if (!out_path.empty()) {
-        if (!write_text_file(out_path, cuda_src)) {
+        if (!write_text_file(out_path, generated_src)) {
             return 3;
         }
     } else {
-        std::cout << cuda_src;
+        std::cout << generated_src;
     }
     return 0;
 }
