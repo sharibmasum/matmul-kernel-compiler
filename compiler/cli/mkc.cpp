@@ -7,6 +7,7 @@
 #include "compiler/autotune/autotuner.hpp"
 #include "compiler/backend/cuda_codegen.hpp"
 #include "compiler/frontend/builder.hpp"
+#include "compiler/frontend/parser.hpp"
 #include "compiler/ir/ir.hpp"
 #include "compiler/ir/printer.hpp"
 #include "compiler/ir/verifier.hpp"
@@ -27,7 +28,7 @@ void print_usage(const char* prog) {
               << " emit-naive [--name <kernel_name>] [--M <m>] [--N <n>] [--K <k>]"
               << " [--out <file.cuh>] [--dump-ir <file.ir>]\n"
               << "  " << prog
-              << " compile --schedule <schedule.json> [--name <kernel_name>]"
+              << " compile [--input <file.mkc>] [--schedule <schedule.json>] [--name <kernel_name>]"
               << " [--M <m>] [--N <n>] [--K <k>] [--stop-after <pass>]"
               << " [--dump-dir <dir>] [--dump-ir <file.ir>] [--out <file.cuh>]\n"
               << "  " << prog
@@ -112,8 +113,9 @@ int run_emit_naive(int argc, char** argv) {
 }
 
 int run_compile(int argc, char** argv) {
+    std::string input_mkc_path;
     std::string schedule_path;
-    std::string kernel_name = "matmul_core_gen";
+    std::string kernel_name;
     std::string stop_after;
     std::string dump_dir;
     std::string dump_ir_path;
@@ -132,7 +134,9 @@ int run_compile(int argc, char** argv) {
             return argv[++i];
         };
 
-        if (arg == "--schedule") {
+        if (arg == "--input") {
+            input_mkc_path = next_val(arg);
+        } else if (arg == "--schedule") {
             schedule_path = next_val(arg);
         } else if (arg == "--name") {
             kernel_name = next_val(arg);
@@ -157,21 +161,53 @@ int run_compile(int argc, char** argv) {
         }
     }
 
-    if (schedule_path.empty()) {
-        std::cerr << "Error: 'compile' requires --schedule <schedule.json>\n";
+    mkc::ir::KernelIR kernel;
+    mkc::passes::Schedule sched;
+    bool has_sched = false;
+
+    if (!input_mkc_path.empty()) {
+        try {
+            auto prog = mkc::frontend::load_mkc_file(input_mkc_path);
+            std::string kname = kernel_name.empty() ? prog.kernel_name : kernel_name;
+            kernel = prog.expr.to_ir(kname);
+            if (M > 0) {
+                kernel.problem_m = M;
+            }
+            if (N > 0) {
+                kernel.problem_n = N;
+            }
+            if (K > 0) {
+                kernel.problem_k = K;
+            }
+            if (prog.schedule.has_value()) {
+                sched = *prog.schedule;
+                has_sched = true;
+            }
+        } catch (const std::exception& ex) {
+            std::cerr << "Parse error: " << ex.what() << "\n";
+            return 2;
+        }
+    } else {
+        std::string kname = kernel_name.empty() ? "matmul_core_gen" : kernel_name;
+        kernel = mkc::ir::build_naive_matmul_ir(M, N, K, kname);
+    }
+
+    if (!schedule_path.empty()) {
+        try {
+            sched = mkc::passes::load_schedule_file(schedule_path);
+            has_sched = true;
+        } catch (const std::exception& ex) {
+            std::cerr << "Error: " << ex.what() << "\n";
+            return 2;
+        }
+    }
+
+    if (!has_sched) {
+        std::cerr << "Error: 'compile' requires --schedule <schedule.json> or an inline schedule "
+                     "block in --input <file.mkc>\n";
         print_usage(argv[0]);
         return 1;
     }
-
-    mkc::passes::Schedule sched;
-    try {
-        sched = mkc::passes::load_schedule_file(schedule_path);
-    } catch (const std::exception& ex) {
-        std::cerr << "Error: " << ex.what() << "\n";
-        return 2;
-    }
-
-    mkc::ir::KernelIR kernel = mkc::ir::build_naive_matmul_ir(M, N, K, kernel_name);
 
     mkc::passes::PassManager pm;
     pm.add_pass(std::make_unique<mkc::passes::TilingPass>());
