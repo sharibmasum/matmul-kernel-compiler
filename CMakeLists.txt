@@ -21,6 +21,8 @@ set(MKC_SOURCES
     compiler/ir/ir.cpp
     compiler/ir/printer.cpp
     compiler/ir/verifier.cpp
+    compiler/passes/schedule.cpp
+    compiler/passes/legality.cpp
     compiler/backend/cuda_codegen.cpp
 )
 
@@ -109,4 +111,5 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_ir_printer_verifier tests/test_ir_printer_verifier.cpp)
     mkc_add_test(test_cuda_codegen_naive tests/test_cuda_codegen_naive.cpp)
     mkc_add_test(test_cpu_ref tests/test_cpu_ref.cpp)
+    mkc_add_test(test_legality tests/test_legality.cpp)
 endif()

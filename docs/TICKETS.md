@@ -28,7 +28,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-004` | Deterministic IR text dumper & IR verifier | M1 | Minimum | P0 | ✅ Done | `MKC-003` |
 | `MKC-005` | CUDA C backend v1 (naive kernel + launch config) | M1 | Minimum | P0 | ✅ Done | `MKC-004` |
 | `MKC-006` | CPU reference check & benchmark harness integration (CSV) | M1 | Minimum | P0 | ✅ Done* | `MKC-005` |
-| `MKC-007` | Schedule schema, JSON parser & legality checker | M2 | Core | P1 | ⬜ Planned | `MKC-004` |
+| `MKC-007` | Schedule schema, JSON parser & legality checker | M2 | Core | P1 | ✅ Done | `MKC-004` |
 | `MKC-008` | Pass manager, dump pipeline & golden-IR test harness | M2 | Core | P1 | ⬜ Planned | `MKC-004`, `MKC-007` |
 | `MKC-009` | Tiling pass (`i, j, k` loop splitting) | M2 | Core | P1 | ⬜ Planned | `MKC-008` |
 | `MKC-010` | Thread-mapping pass (`blockIdx` / `threadIdx` binding) | M2 | Core | P1 | ⬜ Planned | `MKC-009` |
@@ -124,9 +124,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 ## Milestone M2 — Core Optimization Passes & Schedule Checker (Core / P1)
 
 ### `MKC-007` — Schedule Schema, JSON Parser & Legality Checker
-- **Tier / Pri:** Core / P1 · **PRD:** `FR-05`, `FR-11`, §8.2 · **Depends on:** `MKC-004`
+- **Status:** ✅ Done · **Tier / Pri:** Core / P1 · **PRD:** `FR-05`, `FR-11`, §8.2 · **Depends on:** `MKC-004`
 - **Goal:** Define the schedule data structure (`tile_m`, `tile_n`, `tile_k`, `thread_m`, `thread_n`, `unroll_k`, `vector_width`) separate from the algorithm, parse from JSON, and reject illegal schedules (non-positive values, non-divisible dimensions, `> 1024` threads/block, `> 49152` bytes shared memory, invalid vector width) before any pass runs.
-- **Planned Files:** `compiler/passes/schedule.{hpp,cpp}`, `compiler/passes/legality.{hpp,cpp}`, `tests/test_legality.cpp`.
+- **Files:** [`compiler/passes/schedule.hpp`](../compiler/passes/schedule.hpp), [`compiler/passes/schedule.cpp`](../compiler/passes/schedule.cpp), [`compiler/passes/legality.hpp`](../compiler/passes/legality.hpp), [`compiler/passes/legality.cpp`](../compiler/passes/legality.cpp), [`tests/test_legality.cpp`](../tests/test_legality.cpp).
 
 ### `MKC-008` — Pass Manager, Dump Pipeline & Golden-IR Test Harness
 - **Tier / Pri:** Core / P1 · **PRD:** `FR-12`, `NFR-02`, `NFR-03` · **Depends on:** `MKC-004`, `MKC-007`
