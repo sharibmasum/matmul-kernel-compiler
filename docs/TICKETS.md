@@ -32,7 +32,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-008` | Pass manager, dump pipeline & golden-IR test harness | M2 | Core | P1 | ✅ Done | `MKC-004`, `MKC-007` |
 | `MKC-009` | Tiling pass (`i, j, k` loop splitting) | M2 | Core | P1 | ✅ Done | `MKC-008` |
 | `MKC-010` | Thread-mapping pass (`blockIdx` / `threadIdx` binding) | M2 | Core | P1 | ✅ Done | `MKC-009` |
-| `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ⬜ Planned | `MKC-010` |
+| `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ✅ Done* | `MKC-010` |
 | `MKC-012` | Register-blocking pass (per-thread `C` tile) | M2 | Core | P1 | ⬜ Planned | `MKC-011` |
 | `MKC-013` | Inner-loop unrolling pass | M2 | Core | P1 | ⬜ Planned | `MKC-012` |
 | `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ⬜ Planned | `MKC-006`, `MKC-013` |
@@ -144,9 +144,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/thread_mapping.hpp`](../compiler/passes/thread_mapping.hpp), [`compiler/passes/thread_mapping.cpp`](../compiler/passes/thread_mapping.cpp), [`compiler/passes/ir_utils.hpp`](../compiler/passes/ir_utils.hpp), [`tests/test_pass_thread_mapping.cpp`](../tests/test_pass_thread_mapping.cpp), [`tests/golden/02_thread_mapping.ir`](../tests/golden/02_thread_mapping.ir).
 
 ### `MKC-011` — Shared-Memory Staging Pass + Synchronization
-- **Tier / Pri:** Core / P1 · **PRD:** `FR-08`, `NFR-02`, `NFR-09`, §9 · **Depends on:** `MKC-010`
+- **Status:** ✅ Done (CPU-verified; GPU `compute-sanitizer` run in `MKC-014`) · **Tier / Pri:** Core / P1 · **PRD:** `FR-08`, `NFR-02`, `NFR-09`, §9 · **Depends on:** `MKC-010`
 - **Goal:** Allocate `__shared__` tiles `As[tile_m, tile_k]` and `Bs[tile_k, tile_n]`, emit cooperative global → shared loads inside `ko`, insert `Sync()` barriers before and after inner compute, and verify zero errors under `compute-sanitizer` (`memcheck` & `racecheck`).
-- **Planned Files:** `compiler/passes/smem_staging.{hpp,cpp}`, `tests/test_pass_smem_staging.cpp`, `tests/golden/03_smem_staging.ir`.
+- **Files:** [`compiler/passes/smem_staging.hpp`](../compiler/passes/smem_staging.hpp), [`compiler/passes/smem_staging.cpp`](../compiler/passes/smem_staging.cpp), [`tests/test_pass_smem_staging.cpp`](../tests/test_pass_smem_staging.cpp), [`tests/golden/03_smem_staging.ir`](../tests/golden/03_smem_staging.ir).
 
 ### `MKC-012` — Register-Blocking Pass (Per-Thread `C` Tile)
 - **Tier / Pri:** Core / P1 · **PRD:** `FR-09`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-011`
