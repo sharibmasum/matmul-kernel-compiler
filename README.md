@@ -1,9 +1,10 @@
-# `mkc` — Matmul Kernel Compiler & Hand-Optimized CUDA SGEMM
+# Matmul Kernel Compiler (`mkc`)
 
-[![CPU CI](https://github.com/sharibmasum/matmul/actions/workflows/ci.yml/badge.svg)](https://github.com/sharibmasum/matmul/actions/workflows/ci.yml)
+[![CPU CI](https://github.com/sharibmasum/matmul-kernel-compiler/actions/workflows/ci.yml/badge.svg)](https://github.com/sharibmasum/matmul-kernel-compiler/actions/workflows/ci.yml)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-sm__75%20%28Tesla%20T4%29-76B900)
 ![Tests](https://img.shields.io/badge/tests-54%2F54%20passing-brightgreen)
+[![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
 An open-source **C++17 loop-nest compiler (`mkc`)** and **hand-optimized CUDA SGEMM** suite built from scratch to explore GPU kernel optimization both **manually** (hand-tuned CUDA kernels) and **automatically** (real AST-to-AST compiler passes).
 
@@ -42,62 +43,78 @@ flowchart LR
 
 ### Example IR Transformation (Before → After 5 Core Passes)
 
-From `build_naive_matmul_ir()` to `tests/golden/05_unrolling.ir` using [`schedules/default_core.json`](schedules/default_core.json) (`128×128×8` block tile, `8×8` register tile per thread, `16×16` threads/block, `unroll_k=8`):
+From `build_naive_matmul_ir()` to [`tests/golden/05_unrolling.ir`](tests/golden/05_unrolling.ir) using [`schedules/default_core.json`](schedules/default_core.json) (`128×128×8` block tile, `8×8` register tile per thread, `16×16` threads/block, `unroll_k=8`):
 
+**Input IR (`00_initial.ir`)**
 ```text
-# Input IR (00_initial.ir)                     # Output IR after 5 passes (05_unrolling.ir)
-kernel matmul_gen(M, N, K) {                   kernel matmul_gen(M, N, K) {
-  in  A: global f32[M, K]                        in  A: global f32[M, K]
-  in  B: global f32[K, N]                        in  B: global f32[K, N]
-  out C: global f32[M, N]                        out C: global f32[M, N]
-                                                 launch grid=(N / 128, M / 128, 1) block=(16, 16, 1)
+kernel matmul_gen(M, N, K) {
+  in  A: global f32[M, K]
+  in  B: global f32[K, N]
+  out C: global f32[M, N]
+
   for i in 0..M:
-    for j in 0..N:                               for bi in 0..M / 128 [block.y]:
-      for k in 0..K:                               for bj in 0..N / 128 [block.x]:
-        C[i, j] += A[i, k] * B[k, j]                 alloc As: shared f32[128, 8]
-}                                                    alloc Bs: shared f32[8, 128]
-                                                     for ty in 0..16 [thread.y]:
-                                                       for tx in 0..16 [thread.x]:
-                                                         alloc C_reg: register f32[8, 8] = 0.0
-                                                         alloc A_reg: register f32[8]
-                                                         alloc B_reg: register f32[8]
-                                                         for ko in 0..K / 8:
-                                                           for load_a in ty * 16 + tx..1024 step 256:
-                                                             As[load_a / 8, load_a % 8] = A[bi * 128 + load_a / 8, ko * 8 + load_a % 8]
-                                                           for load_b in ty * 16 + tx..1024 step 256:
-                                                             Bs[load_b / 128, load_b % 128] = B[ko * 8 + load_b / 128, bj * 128 + load_b % 128]
-                                                           sync
-                                                           for ki in 0..8 [unroll(8)]:
-                                                             for tm in 0..8 [unroll(8)]: A_reg[tm] = As[ty * 8 + tm, ki]
-                                                             for tn in 0..8 [unroll(8)]: B_reg[tn] = Bs[ki, tx * 8 + tn]
-                                                             for tm in 0..8 [unroll(8)]:
-                                                               for tn in 0..8 [unroll(8)]:
-                                                                 C_reg[tm, tn] += A_reg[tm] * B_reg[tn]
-                                                           sync
-                                                         for tm in 0..8 [unroll(8)]:
-                                                           for tn in 0..8 [unroll(8)]:
-                                                             C[bi * 128 + ty * 8 + tm, bj * 128 + tx * 8 + tn] = C_reg[tm, tn]
-                                               }
+    for j in 0..N:
+      for k in 0..K:
+        C[i, j] += A[i, k] * B[k, j]
+}
+```
+
+**Output IR after 5 passes (`05_unrolling.ir`)**
+```text
+kernel matmul_gen(M, N, K) {
+  in  A: global f32[M, K]
+  in  B: global f32[K, N]
+  out C: global f32[M, N]
+  launch grid=(N / 128, M / 128, 1) block=(16, 16, 1)
+
+  for bi in 0..M / 128 [block.y]:
+    for bj in 0..N / 128 [block.x]:
+      alloc As: shared f32[128, 8]
+      alloc Bs: shared f32[8, 128]
+      for ty in 0..16 [thread.y]:
+        for tx in 0..16 [thread.x]:
+          alloc C_reg: register f32[8, 8] = 0.0
+          alloc A_reg: register f32[8]
+          alloc B_reg: register f32[8]
+          for ko in 0..K / 8:
+            for load_a in ty * 16 + tx..1024 step 256:
+              As[load_a / 8, load_a % 8] = A[bi * 128 + load_a / 8, ko * 8 + load_a % 8]
+            for load_b in ty * 16 + tx..1024 step 256:
+              Bs[load_b / 128, load_b % 128] = B[ko * 8 + load_b / 128, bj * 128 + load_b % 128]
+            sync
+            for ki in 0..8 [unroll(8)]:
+              for tm in 0..8 [unroll(8)]:
+                A_reg[tm] = As[ty * 8 + tm, ki]
+              for tn in 0..8 [unroll(8)]:
+                B_reg[tn] = Bs[ki, tx * 8 + tn]
+              for tm in 0..8 [unroll(8)]:
+                for tn in 0..8 [unroll(8)]:
+                  C_reg[tm, tn] += A_reg[tm] * B_reg[tn]
+            sync
+          for tm in 0..8 [unroll(8)]:
+            for tn in 0..8 [unroll(8)]:
+              C[bi * 128 + ty * 8 + tm, bj * 128 + tx * 8 + tn] = C_reg[tm, tn]
+}
 ```
 
 ---
 
 ## Compiler Benchmark Results (Tesla T4, CUDA 13.0)
 
-Captured via [`scripts/run_core_sweep.sh`](scripts/run_core_sweep.sh) and archived in [`bench/results/core_per_pass.csv`](bench/results/core_per_pass.csv) (median CUDA event latency over 5–11 timed runs after warm-up; every cell passed `|got - ref| <= 1e-3 * max(1, |ref|)`):
+Captured via [`scripts/run_core_sweep.sh`](scripts/run_core_sweep.sh) and archived in [`bench/results/core_per_pass.csv`](bench/results/core_per_pass.csv) (median CUDA event latency over 5–11 runs after warm-up; all entries passed `|got - ref| <= 1e-3 * max(1, |ref|)`). Throughput is in **GFLOP/s** (`2 * N³ / time`):
 
-| Kernel | Variant | N=512 | N=1024 | N=2048 | N=4096 | N=8192 | % cuBLAS (4096 / 8192) |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :---: |
-| `hand_naive` | Handwritten | 56.1 | 60.6 | 61.3 | 61.6 | 59.4 | 1.5% / 1.6% |
-| `mkc_naive_gen` | **Compiler (Naive)** | 342.9 | 228.9 | 207.6 | 202.2 | 179.7 | 4.9% / 5.0% |
-| `mkc_core_thread_mapped` | **Compiler (Pass 1–2)** | 39.2 | 39.6 | 41.8 | 38.7 | 33.8 | 0.9% / 0.9% |
-| `mkc_core_smem` | **Compiler (Pass 1–3)** | 450.4 | 366.6 | 347.8 | 329.9 | 289.0 | 8.0% / 8.0% |
-| `mkc_core_reg_blocked` | **Compiler (Pass 1–4)** | 1506.6 | 2335.6 | 2951.6 | 2524.9 | 2230.0 | 60.9% / 61.6% |
-| **`mkc_core_unrolled`** | **Compiler (Pass 1–5)** | **1706.0** | **2759.4** | **3389.8** | **3061.4** | **2783.8** | **73.8% / 76.9%** |
-| `hand_warptiling` | Handwritten (Best) | 2241.2 | 4828.7 | 6150.8 | 4288.6 | 3540.5 | 103.4% / 97.8% |
-| `cublas` | Vendor (`cublasSgemm`) | 4694.2 | 6199.4 | 7373.9 | 4148.6 | 3619.6 | 100.0% / 100.0% |
+| Kernel | 512 | 1024 | 2048 | 4096 | 8192 | % cuBLAS (8192) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `hand_naive` *(handwritten)* | 56.1 | 60.6 | 61.3 | 61.6 | 59.4 | 1.6% |
+| `mkc_naive` *(compiler)* | 342.9 | 228.9 | 207.6 | 202.2 | 179.7 | 5.0% |
+| `mkc` + `thread_mapping` | 39.2 | 39.6 | 41.8 | 38.7 | 33.8 | 0.9% |
+| `mkc` + `smem_staging` | 450.4 | 366.6 | 347.8 | 329.9 | 289.0 | 8.0% |
+| `mkc` + `reg_blocking` | 1506.6 | 2335.6 | 2951.6 | 2524.9 | 2230.0 | 61.6% |
+| **`mkc` + `unrolling`** | **1706.0** | **2759.4** | **3389.8** | **3061.4** | **2783.8** | **76.9%** |
+| `hand_warptiling` *(handwritten)* | 2241.2 | 4828.7 | 6150.8 | 4288.6 | 3540.5 | 97.8% |
+| `cublas` *(vendor)* | 4694.2 | 6199.4 | 7373.9 | 4148.6 | 3619.6 | 100.0% |
 
-*All throughput values are in **GFLOP/s** (`2 * N³ / time`). Schedule for Core stages: `tm128_tn128_tk8_rm8_rn8_uk8_vw1`.*
+*Core pass schedule: `tm128_tn128_tk8_rm8_rn8_uk8_vw1` (`73.8%` of cuBLAS at `N=4096`, `76.9%` at `N=8192`).*
 
 ### Engineering Takeaways
 - **Why `thread_mapped` dips before `reg_blocking`:** Splitting into `8×8` per-thread micro-tiles without register accumulators causes strided global read-modify-writes to `C` on every K step. Once `reg_blocking` promotes `C_reg[8][8]` to registers and switches to outer-product FMA, throughput jumps **7.5–8.5×**.

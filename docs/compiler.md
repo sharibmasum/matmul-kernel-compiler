@@ -214,16 +214,16 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ### Per-Pass Throughput Progression (GFLOP/s)
 
-| Kernel | N=512 | N=1024 | N=2048 | N=4096 | N=8192 | % cuBLAS (4096 / 8192) |
-| :--- | ---: | ---: | ---: | ---: | ---: | :---: |
-| `hand_naive` | 56.1 | 60.6 | 61.3 | 61.6 | 59.4 | 1.5% / 1.6% |
-| `mkc_naive_gen` | 342.9 | 228.9 | 207.6 | 202.2 | 179.7 | 4.9% / 5.0% |
-| `mkc_core_thread_mapped` | 39.2 | 39.6 | 41.8 | 38.7 | 33.8 | 0.9% / 0.9% |
-| `mkc_core_smem` | 450.4 | 366.6 | 347.8 | 329.9 | 289.0 | 8.0% / 8.0% |
-| `mkc_core_reg_blocked` | 1506.6 | 2335.6 | 2951.6 | 2524.9 | 2230.0 | 60.9% / 61.6% |
-| **`mkc_core_unrolled`** | **1706.0** | **2759.4** | **3389.8** | **3061.4** | **2783.8** | **73.8% / 76.9%** |
-| `hand_warptiling` | 2241.2 | 4828.7 | 6150.8 | 4288.6 | 3540.5 | 103.4% / 97.8% |
-| `cublas` | 4694.2 | 6199.4 | 7373.9 | 4148.6 | 3619.6 | 100.0% / 100.0% |
+| Kernel | 512 | 1024 | 2048 | 4096 | 8192 | % cuBLAS (8192) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `hand_naive` | 56.1 | 60.6 | 61.3 | 61.6 | 59.4 | 1.6% |
+| `mkc_naive_gen` | 342.9 | 228.9 | 207.6 | 202.2 | 179.7 | 5.0% |
+| `mkc_core_thread_mapped` | 39.2 | 39.6 | 41.8 | 38.7 | 33.8 | 0.9% |
+| `mkc_core_smem` | 450.4 | 366.6 | 347.8 | 329.9 | 289.0 | 8.0% |
+| `mkc_core_reg_blocked` | 1506.6 | 2335.6 | 2951.6 | 2524.9 | 2230.0 | 61.6% |
+| **`mkc_core_unrolled`** | **1706.0** | **2759.4** | **3389.8** | **3061.4** | **2783.8** | **76.9%** |
+| `hand_warptiling` | 2241.2 | 4828.7 | 6150.8 | 4288.6 | 3540.5 | 97.8% |
+| `cublas` | 4694.2 | 6199.4 | 7373.9 | 4148.6 | 3619.6 | 100.0% |
 
 ### Bottleneck Notes Guiding Milestone M3
 1. **Scalar loads (`vector_width=1`):** Global→shared copies and shared→register reads are still 32-bit scalar; adding `MKC-015` (`float4` vectorization + optional `As` transpose) is the primary path to narrow the gap with `hand_warptiling`.
