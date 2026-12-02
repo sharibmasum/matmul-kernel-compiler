@@ -167,7 +167,13 @@ cmake --build build-cuda -j
 - Composes cleanly both after `SmemStagingPass` and directly after `ThreadMappingPass`. Verified by golden-IR test (`tests/golden/04_reg_blocking.ir`), CUDA codegen assertions, and CPU numeric IR evaluation.
 
 ### 5.5 Inner-Loop Unrolling (`MKC-013`)
-*Pending.*
+*Entry points:* `compiler/passes/unrolling.hpp`, `compiler/passes/unrolling.cpp`, `tests/golden/05_unrolling.ir`.
+
+- When `schedule.unroll_k == 1`, acts as a clean no-op.
+- When `schedule.unroll_k > 1`, annotates the inner `ki` compute loop with `[unroll(unroll_k)]` and fully unrolls constant-trip-count per-thread register micro-tile loops (`tm`, `tn`) inside `ki` and the `C_reg` write-back epilogue so `nvcc` keeps `C_reg`, `A_reg`, and `B_reg` strictly in hardware registers without local-memory spills.
+- Lowered by `emit_cuda()` to `#pragma unroll <N>` directives directly above each annotated loop.
+- Exposed end-to-end via the CLI subcommand `mkc compile --schedule <file.json> [--stop-after <pass>] [--dump-dir <dir>] [--out <file.cuh>]`.
+- Verified by golden-IR test (`tests/golden/05_unrolling.ir`), CUDA codegen assertions, determinism checks, and full 5-pass CPU numeric IR evaluation.
 
 ### 5.6 Vectorized Loads (`MKC-015`)
 *Pending.*
