@@ -65,16 +65,23 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-### Emit Naive IR & CUDA Kernel via CLI
+### Emit Naive & Core Kernels via CLI
 ```bash
 ./build/mkc emit-naive --out build/mkc_naive.cuh --dump-ir build/mkc_naive.ir
+./build/mkc compile --schedule schedules/default_core.json --name matmul_core_unrolled --dump-dir build/ir_dumps --out build/mkc_core_unrolled.cuh
 ```
 
-### CUDA Build & Benchmark (GPU Host / Tesla T4)
+### CUDA Build, Sanitizer & Core Sweep (GPU Host / Tesla T4)
+```bash
+./scripts/run_core_sweep.sh
+```
+Or manually:
 ```bash
 cmake -B build-cuda -DENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75
 cmake --build build-cuda -j
-./build-cuda/mkc_bench --csv bench/results/naive_baseline.csv
+compute-sanitizer --tool memcheck --error-exitcode 1 ./build-cuda/mkc_bench --sanitizer-only
+compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --sanitizer-only
+./build-cuda/mkc_bench --csv bench/results/core_per_pass.csv
 ```
 
 ---
@@ -199,7 +206,8 @@ cmake --build build-cuda -j
 
 - **CPU Reference (`bench/cpu_ref.hpp`):** FP64-accumulated row-major GEMM `cpu_matmul_ref()` and `validate_outputs()` using `|got - ref| <= 1e-3 * max(1.0, |ref|)` (reporting `max_abs_error` and rejecting `NaN`/`Inf`).
 - **Median Timing (`src/common.cuh`):** `timeMS()` runs a warm-up launch followed by per-run CUDA event timing and returns the **median** latency in ms (NFR-05).
-- **Benchmark Harness (`bench/harness.cu`):**
-  1. Validates `mkc_naive_gen` against `cpu_matmul_ref` on `64x64x64`, `128x128x128`, and rectangular `73x117x59`.
-  2. Benchmarks `cublas`, `hand_naive`, `hand_warptiling`, and `mkc_naive_gen` across `N = 512, 1024, 2048, 4096, 8192`, validating every kernel against cuBLAS and rejecting failures.
+- **Benchmark Harness (`bench/harness.cu`) & Core Sweep (`MKC-014`):**
+  1. Validates `mkc_naive_gen` on `64x64x64`, `73x117x59`, and `128x128x128`, plus all 4 runnable Core pass stages (`mkc_core_thread_mapped`, `mkc_core_smem`, `mkc_core_reg_blocked`, `mkc_core_unrolled`, compiled from `schedules/default_core.json`) on `128x128x128` against `cpu_matmul_ref`. Supports `--sanitizer-only` for fast `compute-sanitizer` (`memcheck` + `racecheck`) runs.
+  2. Benchmarks `cublas`, `hand_naive`, `hand_warptiling`, `mkc_naive_gen`, and all 4 Core pass stages across `N = 512, 1024, 2048, 4096, 8192` (configurable via `--sizes`), validating every kernel against cuBLAS and rejecting failures.
   3. Writes standardized CSV (`--csv <path>`) with hardware/toolchain metadata header (`gpu_name`, `driver_version`, `cuda_runtime_version`, `nvcc_version`, `date_utc`) and columns `kernel,variant,schedule_id,N,time_ms_median,gflops,pct_of_cublas,max_abs_error`.
+  4. Orchestrated end-to-end on Tesla T4 via `scripts/run_core_sweep.sh` (build -> ctest -> `compute-sanitizer` memcheck/racecheck -> `core_per_pass.csv` sweep -> optional Nsight Compute `ncu` capture).

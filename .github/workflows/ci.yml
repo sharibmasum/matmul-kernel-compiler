@@ -32,3 +32,6 @@ jobs:
           ./build/mkc emit-naive --out build/ci_naive.cuh --dump-ir build/ci_naive.ir
           test -s build/ci_naive.cuh
           test -s build/ci_naive.ir
+          ./build/mkc compile --schedule schedules/default_core.json --name matmul_core_unrolled --dump-dir build/ci_ir_dumps --out build/ci_core.cuh
+          test -s build/ci_core.cuh
+          test -s build/ci_ir_dumps/05_unrolling.ir
