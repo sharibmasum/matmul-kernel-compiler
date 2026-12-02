@@ -35,3 +35,8 @@ jobs:
           ./build/mkc compile --schedule schedules/default_core.json --name matmul_core_unrolled --dump-dir build/ci_ir_dumps --out build/ci_core.cuh
           test -s build/ci_core.cuh
           test -s build/ci_ir_dumps/05_unrolling.ir
+          ./build/mkc compile --input examples/gemm_vec4.mkc --out build/ci_vec4.cuh
+          test -s build/ci_vec4.cuh
+          ./build/mkc autotune --M 512 --N 512 --K 512 --cache build/ci_cache.json --out build/ci_best.json
+          test -s build/ci_cache.json
+          test -s build/ci_best.json

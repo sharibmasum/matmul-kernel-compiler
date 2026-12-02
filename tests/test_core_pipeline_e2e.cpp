@@ -15,6 +15,7 @@
 #include "compiler/passes/thread_mapping.hpp"
 #include "compiler/passes/tiling.hpp"
 #include "compiler/passes/unrolling.hpp"
+#include "compiler/passes/vectorize.hpp"
 #include "tests/test_utils.hpp"
 
 using namespace mkc::ir;
@@ -120,5 +121,32 @@ TEST(CorePipelineE2ETest, EveryRunnableCoreStageNumericallyMatchesCpuReference) 
 
         auto val = mkc::bench::validate_outputs(C_got.data(), C_ref.data(), C_ref.size());
         EXPECT_TRUE(val.ok) << "stage=" << stage << " max_abs_error=" << val.max_abs_error;
+    }
+}
+
+TEST(CorePipelineE2ETest, FullVec4SchedulesAreLegalAndEmitFloat4Cuda) {
+    auto sched_path = [](const std::string& file) {
+#ifdef MKC_SOURCE_DIR
+        return std::string(MKC_SOURCE_DIR) + "/schedules/" + file;
+#else
+        return "schedules/" + file;
+#endif
+    };
+
+    PassManager pm = make_core_pipeline();
+    pm.add_pass(std::make_unique<VectorizePass>());
+
+    for (const std::string& file : {"default_vec4.json", "small_vec4.json"}) {
+        Schedule sched = load_schedule_file(sched_path(file));
+        EXPECT_EQ(sched.vector_width, 4);
+        for (int N : {128, 512, 1024, 2048, 4096, 8192}) {
+            EXPECT_TRUE(check_schedule_legality(sched, N, N, N).ok);
+        }
+        KernelIR kernel = build_naive_matmul_ir(4096, 4096, 4096, "matmul_full_test");
+        PassRunResult res = pm.run(kernel, sched);
+        ASSERT_TRUE(res.ok) << file << ": " << res.error;
+        std::string cuda = mkc::backend::emit_cuda(kernel);
+        EXPECT_NE(cuda.find("reinterpret_cast<const float4*>"), std::string::npos);
+        EXPECT_NE(cuda.find("make_float4("), std::string::npos);
     }
 }
