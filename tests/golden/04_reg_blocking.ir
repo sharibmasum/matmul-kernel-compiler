@@ -1,0 +1,34 @@
+kernel matmul_gen(M, N, K) {
+  in  A: global f32[M, K]
+  in  B: global f32[K, N]
+  out C: global f32[M, N]
+  launch grid=(N / 128, M / 128, 1) block=(16, 16, 1)
+
+  for bi in 0..M / 128 [block.y]:
+    for bj in 0..N / 128 [block.x]:
+      alloc As: shared f32[128, 8]
+      alloc Bs: shared f32[8, 128]
+      for ty in 0..16 [thread.y]:
+        for tx in 0..16 [thread.x]:
+          alloc C_reg: register f32[8, 8] = 0.0
+          alloc A_reg: register f32[8]
+          alloc B_reg: register f32[8]
+          for ko in 0..K / 8:
+            for load_a in ty * 16 + tx..1024 step 256:
+              As[load_a / 8, load_a % 8] = A[bi * 128 + load_a / 8, ko * 8 + load_a % 8]
+            for load_b in ty * 16 + tx..1024 step 256:
+              Bs[load_b / 128, load_b % 128] = B[ko * 8 + load_b / 128, bj * 128 + load_b % 128]
+            sync
+            for ki in 0..8:
+              for tm in 0..8:
+                A_reg[tm] = As[ty * 8 + tm, ki]
+              for tn in 0..8:
+                B_reg[tn] = Bs[ki, tx * 8 + tn]
+              for tm in 0..8:
+                for tn in 0..8:
+                  C_reg[tm, tn] += A_reg[tm] * B_reg[tn]
+            sync
+          for tm in 0..8:
+            for tn in 0..8:
+              C[bi * 128 + ty * 8 + tm, bj * 128 + tx * 8 + tn] = C_reg[tm, tn]
+}
