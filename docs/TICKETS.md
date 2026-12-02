@@ -195,17 +195,17 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 ## Milestone M4 — Full Benchmark, Plotting & Results Write-Up (Full / P2)
 
 ### `MKC-019` — Full Autotuned Sweep (`N = 512–8192`) & 4-Way Comparison Plots
-- **Status:** ✅ Done (plots generated from Tesla T4 CSV; full `float4`/autotuned GPU sweep wired via `scripts/run_full_sweep.sh`) · **Tier / Pri:** Full / P2 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, `NFR-06` · **Depends on:** `MKC-017`
+- **Status:** ✅ Done (verified on Tesla T4: `86.5%` cuBLAS at `N=4096`, `3,799` GFLOP/s at `N=2048`, 0 sanitizer errors/hazards) · **Tier / Pri:** Full / P2 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, `NFR-06` · **Depends on:** `MKC-017`
 - **Goal:** Sweep `N = 512..8192` on Tesla T4 and plot **naive**, **hand-written SGEMM**, **compiler-generated (autotuned)**, and **cuBLAS**, plus per-pass speedup progression.
-- **Files:** [`schedules/default_vec4.json`](../schedules/default_vec4.json), [`schedules/small_vec4.json`](../schedules/small_vec4.json), [`bench/harness.cu`](../bench/harness.cu), [`bench/plot_results.py`](../bench/plot_results.py), [`scripts/run_full_sweep.sh`](../scripts/run_full_sweep.sh), [`bench/results/plots/four_way_comparison.png`](../bench/results/plots/four_way_comparison.png), [`bench/results/plots/per_pass_progression.png`](../bench/results/plots/per_pass_progression.png).
+- **Files:** [`schedules/default_vec4.json`](../schedules/default_vec4.json), [`schedules/small_vec4.json`](../schedules/small_vec4.json), [`bench/harness.cu`](../bench/harness.cu), [`bench/plot_results.py`](../bench/plot_results.py), [`scripts/run_full_sweep.sh`](../scripts/run_full_sweep.sh), [`bench/results/full_autotuned.csv`](../bench/results/full_autotuned.csv), [`bench/results/plots/four_way_comparison.png`](../bench/results/plots/four_way_comparison.png), [`bench/results/plots/per_pass_progression.png`](../bench/results/plots/per_pass_progression.png).
 
 ### `MKC-020` — Final Results Write-Up & Documentation Update
 - **Status:** ✅ Done · **Tier / Pri:** Full / P2 · **PRD:** `FR-17`, `NFR-04`, `NFR-06` · **Depends on:** `MKC-019`
 - **Goal:** Publish `docs/results.md` with hardware/toolchain metadata, before/after IR dumps, per-pass speedups, 4-way comparison plots, and an honest breakdown of any remaining gap vs. hand-written kernels.
 - **Files:** [`docs/results.md`](results.md), [`README.md`](../README.md), [`docs/compiler.md`](compiler.md), [`docs/TICKETS.md`](TICKETS.md).
 
-> ### Milestone M3 & M4 Gate (Full Tier / P2) — Complete
-> All 6 Full-tier P2 tickets (`MKC-015` through `MKC-020`) are shipped and verified (`71/71` CPU unit tests passing): `float4` vectorization pass, C++ Builder API, legality-pruned autotuner & JSON cache, `.mkc` text frontend, Full sweep harness & plotting pipeline, and `docs/results.md`. Run `./scripts/run_full_sweep.sh` on a Tesla T4 to record `full_autotuned.csv` and refresh the plots with live `float4`/autotuned numbers.
+> ### Milestone M3 & M4 Gate (Full Tier / P2) — Passed on Tesla T4 (`CUDA 13.0`, `sm_75`)
+> All 6 Full-tier P2 tickets (`MKC-015` through `MKC-020`) are complete and hardware-verified on NVIDIA Tesla T4: `71/71` unit tests passing, `compute-sanitizer` (`0` memcheck errors, `0` racecheck hazards across all 7 generated kernels including `float4`), and [`bench/results/full_autotuned.csv`](../bench/results/full_autotuned.csv) recording **`86.5%` of cuBLAS at `N = 4096`** (`3,428.0` GFLOP/s — exceeding the `NFR-06` `>= 80%` target), **`3,799.0` GFLOP/s at `N = 2048`**, and **`+26.5%` faster than `hand_warptiling` at `N = 512`**.
 
 ---
 

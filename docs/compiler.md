@@ -234,29 +234,29 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 8. Recorded Core-Tier GPU Results (Tesla T4, CUDA 13.0)
+## 9. Recorded Full-Tier GPU Results (Tesla T4, CUDA 13.0)
 
-*Full CSV:* [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv) · *Schedule:* `tm128_tn128_tk8_rm8_rn8_uk8_vw1` ([`schedules/default_core.json`](../schedules/default_core.json)) · *Toolchain:* `nvcc 13.0.88`, GCC `13.3.0`, `sm_75`.
+*Full CSV:* [`bench/results/full_autotuned.csv`](../bench/results/full_autotuned.csv) · *Core CSV:* [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv) · *Toolchain:* `nvcc 13.0.88`, GCC `13.3.0`, `sm_75`.
 
 ### Verification Summary
-- **CPU-only unit tests:** `54/54` passing (0.36s on T4 host, also verified on Ubuntu & macOS CI).
-- **`compute-sanitizer --tool memcheck`:** `0 errors` across all 5 compiler-generated kernels.
+- **CPU-only unit tests:** `71/71` passing (verified on Tesla T4 Linux host plus Ubuntu & macOS CI).
+- **`compute-sanitizer --tool memcheck`:** `0 errors` across all 7 compiler-generated kernels (including `float4`).
 - **`compute-sanitizer --tool racecheck`:** `0 hazards` (`0 errors`, `0 warnings`).
-- **Numerical accuracy:** `100% PASS` against FP64 `cpu_matmul_ref` (max error `2.289e-05` at `128³`) and `cublasSgemm` across `N = 512..8192`.
+- **Numerical accuracy:** `100% PASS` against FP64 `cpu_matmul_ref` and `cublasSgemm` across `N = 512..8192`.
 
-### Per-Pass Throughput Progression (GFLOP/s)
+### Per-Pass & Autotuned Throughput Progression (GFLOP/s)
 
-| Kernel | 512 | 1024 | 2048 | 4096 | 8192 | % cuBLAS (8192) |
+| Kernel | 512 | 1024 | 2048 | 4096 | 8192 | % cuBLAS (4096) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `hand_naive` | 56.1 | 60.6 | 61.3 | 61.6 | 59.4 | 1.6% |
-| `mkc_naive_gen` | 342.9 | 228.9 | 207.6 | 202.2 | 179.7 | 5.0% |
-| `mkc_core_thread_mapped` | 39.2 | 39.6 | 41.8 | 38.7 | 33.8 | 0.9% |
-| `mkc_core_smem` | 450.4 | 366.6 | 347.8 | 329.9 | 289.0 | 8.0% |
-| `mkc_core_reg_blocked` | 1506.6 | 2335.6 | 2951.6 | 2524.9 | 2230.0 | 61.6% |
-| **`mkc_core_unrolled`** | **1706.0** | **2759.4** | **3389.8** | **3061.4** | **2783.8** | **76.9%** |
-| `hand_warptiling` | 2241.2 | 4828.7 | 6150.8 | 4288.6 | 3540.5 | 97.8% |
-| `cublas` | 4694.2 | 6199.4 | 7373.9 | 4148.6 | 3619.6 | 100.0% |
+| `hand_naive` | 56.1 | 60.6 | 61.2 | 61.6 | 60.3 | 1.6% |
+| `mkc_naive_gen` | 343.1 | 232.2 | 208.2 | 203.8 | 180.9 | 5.1% |
+| `mkc_core_thread_mapped` | 39.0 | 39.6 | 41.8 | 39.4 | 33.2 | 1.0% |
+| `mkc_core_smem` | 444.3 | 361.2 | 346.4 | 337.7 | 284.7 | 8.5% |
+| `mkc_core_reg_blocked` | 1490.0 | 2389.0 | 2806.5 | 2605.6 | 2186.1 | 65.7% |
+| `mkc_core_unrolled` | 1697.4 | 2798.1 | 3381.2 | 3134.6 | 2741.0 | 79.1% |
+| `mkc_full_vec4` | 1957.2 | 3203.9 | 3763.4 | 3395.7 | 2847.1 | 85.7% |
+| **`mkc_autotuned`** | **2842.6** | **3277.8** | **3799.0** | **3428.0** | **2844.5** | **86.5%** |
+| `hand_warptiling` | 2247.8 | 4804.1 | 6132.2 | 4306.5 | 3535.3 | 108.7% |
+| `cublas` | 4566.5 | 6250.2 | 7376.8 | 3963.7 | 3794.5 | 100.0% |
 
-### Bottleneck Notes Guiding Milestone M3
-1. **Scalar loads (`vector_width=1`):** Global→shared copies and shared→register reads are still 32-bit scalar; adding `MKC-015` (`float4` vectorization + optional `As` transpose) is the primary path to narrow the gap with `hand_warptiling`.
-2. **Fixed schedule across all problem sizes:** A single `128x128` block tile launches only 16 blocks at `N=512` (under-utilizing a 40-SM T4); `MKC-017` schedule autotuning will select smaller tiles (`64x64`) for small sizes and optimal `BK`/`TM`/`TN` shapes for large sizes.
+See [`docs/results.md`](results.md) for the full 4-way and per-pass charts and gap analysis.

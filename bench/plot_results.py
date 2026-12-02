@@ -197,14 +197,16 @@ def plot_per_pass(meta, rows, out_path):
     ax.set_ylim(0, max_y * 1.16)
     gpu = meta.get("gpu_name", "NVIDIA GPU")
     cuda = meta.get("cuda_runtime_version", "")
+    legend_cols = 4 if n_stages > 5 else n_stages
+    title_pad = 44 if n_stages > 5 else 28
     ax.set_title(
         f"mkc Per-Pass Optimization Progression ({gpu}, CUDA {cuda})",
         fontweight="bold",
-        pad=28,
+        pad=title_pad,
     )
     ax.legend(
         frameon=False,
-        ncol=min(5, n_stages),
+        ncol=legend_cols,
         fontsize=8.5,
         loc="lower center",
         bbox_to_anchor=(0.5, 1.01),
