@@ -133,7 +133,13 @@ cmake --build build-cuda -j
 - **Golden-IR & CPU Numeric Test Harness (`tests/test_utils.hpp`)**: Provides `expect_matches_golden_ir()` with unified line-by-line diffs (`NFR-02`, `NFR-03`) plus `eval_gemm_ir()`, a cooperative CPU-only IR interpreter simulating blocks, threads, shared memory, registers, and `sync` barriers so every pass is numerically verified against `cpu_matmul_ref()` without requiring a GPU (`NFR-01`).
 
 ### 5.1 Tiling (`MKC-009`)
-*Pending.*
+*Entry points:* `compiler/passes/tiling.hpp`, `compiler/passes/tiling.cpp`, `tests/golden/01_tiling.ir`.
+
+- Splits the canonical 3-level `(i, j, k)` GEMM loop nest into a 6-level tiled loop nest `(bi, bj, ko, ti, tj, ki)` using `schedule.{tile_m, tile_n, tile_k}`:
+  - `bi in 0..M / tile_m`, `bj in 0..N / tile_n`, `ko in 0..K / tile_k`
+  - `ti in 0..tile_m`, `tj in 0..tile_n`, `ki in 0..tile_k`
+- Rewrites all occurrences of `i -> bi * tile_m + ti`, `j -> bj * tile_n + tj`, and `k -> ko * tile_k + ki` directly on AST `Expr` / `Stmt` nodes inside the innermost loop body.
+- Verified by golden-IR test (`tests/golden/01_tiling.ir`) and CPU-only numeric IR evaluation against `cpu_matmul_ref()`.
 
 ### 5.2 Thread Mapping (`MKC-010`)
 *Pending.*

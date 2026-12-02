@@ -1,0 +1,13 @@
+kernel matmul_gen(M, N, K) {
+  in  A: global f32[M, K]
+  in  B: global f32[K, N]
+  out C: global f32[M, N]
+
+  for bi in 0..M / 128:
+    for bj in 0..N / 128:
+      for ko in 0..K / 8:
+        for ti in 0..128:
+          for tj in 0..128:
+            for ki in 0..8:
+              C[bi * 128 + ti, bj * 128 + tj] += A[bi * 128 + ti, ko * 8 + ki] * B[ko * 8 + ki, bj * 128 + tj]
+}

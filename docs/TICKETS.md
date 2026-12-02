@@ -30,7 +30,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-006` | CPU reference check & benchmark harness integration (CSV) | M1 | Minimum | P0 | ✅ Done* | `MKC-005` |
 | `MKC-007` | Schedule schema, JSON parser & legality checker | M2 | Core | P1 | ✅ Done | `MKC-004` |
 | `MKC-008` | Pass manager, dump pipeline & golden-IR test harness | M2 | Core | P1 | ✅ Done | `MKC-004`, `MKC-007` |
-| `MKC-009` | Tiling pass (`i, j, k` loop splitting) | M2 | Core | P1 | ⬜ Planned | `MKC-008` |
+| `MKC-009` | Tiling pass (`i, j, k` loop splitting) | M2 | Core | P1 | ✅ Done | `MKC-008` |
 | `MKC-010` | Thread-mapping pass (`blockIdx` / `threadIdx` binding) | M2 | Core | P1 | ⬜ Planned | `MKC-009` |
 | `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ⬜ Planned | `MKC-010` |
 | `MKC-012` | Register-blocking pass (per-thread `C` tile) | M2 | Core | P1 | ⬜ Planned | `MKC-011` |
@@ -134,9 +134,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/pass_manager.hpp`](../compiler/passes/pass_manager.hpp), [`compiler/passes/pass_manager.cpp`](../compiler/passes/pass_manager.cpp), [`tests/test_utils.hpp`](../tests/test_utils.hpp), [`tests/golden/README.md`](../tests/golden/README.md), [`tests/test_pass_manager.cpp`](../tests/test_pass_manager.cpp).
 
 ### `MKC-009` — Tiling Pass (`i, j, k` Loop Splitting)
-- **Tier / Pri:** Core / P1 · **PRD:** `FR-06`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-008`
+- **Status:** ✅ Done · **Tier / Pri:** Core / P1 · **PRD:** `FR-06`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-008`
 - **Goal:** Transform `(i, j, k)` into a 6-level tiled loop nest `(bi, bj, ko, ti, tj, ki)` using `tile_m`, `tile_n`, `tile_k` and rewrite index expressions.
-- **Planned Files:** `compiler/passes/tiling.{hpp,cpp}`, `tests/test_pass_tiling.cpp`, `tests/golden/01_tiling.ir`.
+- **Files:** [`compiler/passes/tiling.hpp`](../compiler/passes/tiling.hpp), [`compiler/passes/tiling.cpp`](../compiler/passes/tiling.cpp), [`tests/test_pass_tiling.cpp`](../tests/test_pass_tiling.cpp), [`tests/golden/01_tiling.ir`](../tests/golden/01_tiling.ir).
 
 ### `MKC-010` — Thread-Mapping Pass (`blockIdx` / `threadIdx` Binding)
 - **Tier / Pri:** Core / P1 · **PRD:** `FR-07`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-009`
