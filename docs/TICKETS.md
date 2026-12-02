@@ -29,7 +29,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-005` | CUDA C backend v1 (naive kernel + launch config) | M1 | Minimum | P0 | ✅ Done | `MKC-004` |
 | `MKC-006` | CPU reference check & benchmark harness integration (CSV) | M1 | Minimum | P0 | ✅ Done* | `MKC-005` |
 | `MKC-007` | Schedule schema, JSON parser & legality checker | M2 | Core | P1 | ✅ Done | `MKC-004` |
-| `MKC-008` | Pass manager, dump pipeline & golden-IR test harness | M2 | Core | P1 | ⬜ Planned | `MKC-004`, `MKC-007` |
+| `MKC-008` | Pass manager, dump pipeline & golden-IR test harness | M2 | Core | P1 | ✅ Done | `MKC-004`, `MKC-007` |
 | `MKC-009` | Tiling pass (`i, j, k` loop splitting) | M2 | Core | P1 | ⬜ Planned | `MKC-008` |
 | `MKC-010` | Thread-mapping pass (`blockIdx` / `threadIdx` binding) | M2 | Core | P1 | ⬜ Planned | `MKC-009` |
 | `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ⬜ Planned | `MKC-010` |
@@ -129,9 +129,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/schedule.hpp`](../compiler/passes/schedule.hpp), [`compiler/passes/schedule.cpp`](../compiler/passes/schedule.cpp), [`compiler/passes/legality.hpp`](../compiler/passes/legality.hpp), [`compiler/passes/legality.cpp`](../compiler/passes/legality.cpp), [`tests/test_legality.cpp`](../tests/test_legality.cpp).
 
 ### `MKC-008` — Pass Manager, Dump Pipeline & Golden-IR Test Harness
-- **Tier / Pri:** Core / P1 · **PRD:** `FR-12`, `NFR-02`, `NFR-03` · **Depends on:** `MKC-004`, `MKC-007`
+- **Status:** ✅ Done · **Tier / Pri:** Core / P1 · **PRD:** `FR-12`, `NFR-02`, `NFR-03` · **Depends on:** `MKC-004`, `MKC-007`
 - **Goal:** Implement `Pass` interface and `PassManager` that runs legality checking, executes passes sequentially with `verify_ir()` after each pass, writes numbered IR dumps (`00_initial.ir`, `01_tiling.ir`, ...), supports stopping after any named pass, and provides a golden-IR diff helper.
-- **Planned Files:** `compiler/passes/pass_manager.{hpp,cpp}`, `tests/test_utils.hpp`, `tests/golden/README.md`.
+- **Files:** [`compiler/passes/pass_manager.hpp`](../compiler/passes/pass_manager.hpp), [`compiler/passes/pass_manager.cpp`](../compiler/passes/pass_manager.cpp), [`tests/test_utils.hpp`](../tests/test_utils.hpp), [`tests/golden/README.md`](../tests/golden/README.md), [`tests/test_pass_manager.cpp`](../tests/test_pass_manager.cpp).
 
 ### `MKC-009` — Tiling Pass (`i, j, k` Loop Splitting)
 - **Tier / Pri:** Core / P1 · **PRD:** `FR-06`, `NFR-02`, `NFR-09` · **Depends on:** `MKC-008`

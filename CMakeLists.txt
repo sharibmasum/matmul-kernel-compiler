@@ -23,6 +23,7 @@ set(MKC_SOURCES
     compiler/ir/verifier.cpp
     compiler/passes/schedule.cpp
     compiler/passes/legality.cpp
+    compiler/passes/pass_manager.cpp
     compiler/backend/cuda_codegen.cpp
 )
 
@@ -103,6 +104,7 @@ if(MKC_BUILD_TESTS)
         add_executable(${target_name} ${source_file})
         target_link_libraries(${target_name} PRIVATE mkc_compiler GTest::gtest_main mkc_warnings)
         target_include_directories(${target_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_compile_definitions(${target_name} PRIVATE MKC_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         gtest_discover_tests(${target_name})
     endfunction()
 
@@ -112,4 +114,5 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_cuda_codegen_naive tests/test_cuda_codegen_naive.cpp)
     mkc_add_test(test_cpu_ref tests/test_cpu_ref.cpp)
     mkc_add_test(test_legality tests/test_legality.cpp)
+    mkc_add_test(test_pass_manager tests/test_pass_manager.cpp)
 endif()
