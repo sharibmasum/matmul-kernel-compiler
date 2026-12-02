@@ -1,0 +1,19 @@
+kernel matmul_gen(M, N, K) {
+  in  A: global f32[M, K]
+  in  B: global f32[K, N]
+  out C: global f32[M, N]
+  launch grid=(N / 128, M / 128, 1) block=(16, 16, 1)
+
+  for bi in 0..M / 128 [block.y]:
+    for bj in 0..N / 128 [block.x]:
+      for ty in 0..16 [thread.y]:
+        for tx in 0..16 [thread.x]:
+          for tm in 0..8:
+            for tn in 0..8:
+              C[bi * 128 + ty * 8 + tm, bj * 128 + tx * 8 + tn] = 0.0
+          for ko in 0..K / 8:
+            for tm in 0..8:
+              for tn in 0..8:
+                for ki in 0..8:
+                  C[bi * 128 + ty * 8 + tm, bj * 128 + tx * 8 + tn] += A[bi * 128 + ty * 8 + tm, ko * 8 + ki] * B[ko * 8 + ki, bj * 128 + tx * 8 + tn]
+}
