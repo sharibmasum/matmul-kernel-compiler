@@ -178,6 +178,13 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 - When `schedule.thread_n % 4 == 0`, also vectorizes the post-`ko` global `C` write-back epilogue (`tn step 4`) using `make_float4(...)` in CUDA codegen so `nvcc` keeps `C_reg` in hardware registers with zero local-memory spills while emitting 128-bit `STG.E.128` stores.
 - `emit_cuda()` emits `alignas(16) __shared__` on shared tiles whenever vectorized accesses are present, and `verify_ir()` + `eval_gemm_ir()` validate and execute every vector lane on CPU.
 
+### 5.7 Epilogue Fusion (`MKC-021`: Matmul + Bias-Add + ReLU)
+*Entry points:* `compiler/passes/fusion.hpp`, `compiler/passes/fusion.cpp`, `tests/golden/07_fusion_bias_relu.ir`, `tests/test_pass_fusion.cpp`.
+
+- Adds `BinOp::Max` (`max(a, b)` in IR, `fmaxf(a, b)` in CUDA) and `EpilogueFusionPass` (`none`, `bias`, `relu`, `bias_relu`).
+- Fuses row-broadcast bias addition (`bias[col]`) and ReLU activation (`max(..., 0.0)`) directly into the thread-private `C_reg[tm, tn]` register tile immediately before global `C` write-back, eliminating an extra global memory round-trip while remaining 100% compatible with `float4` vectorized `C` stores.
+- Exposed via `CompileOptions::epilogue` in the Builder API and `--fuse <bias|relu|bias_relu>` in `mkc compile`.
+
 ---
 
 ## 6. Frontends

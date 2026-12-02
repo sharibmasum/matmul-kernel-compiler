@@ -7,6 +7,7 @@
 
 #include "compiler/backend/cuda_codegen.hpp"
 #include "compiler/ir/ir.hpp"
+#include "compiler/passes/fusion.hpp"
 #include "compiler/passes/legality.hpp"
 #include "compiler/passes/pass_manager.hpp"
 #include "compiler/passes/schedule.hpp"
@@ -72,6 +73,7 @@ struct CompileOptions {
     std::string kernel_name = "matmul_gen";
     std::string stop_after;
     std::string dump_dir;
+    passes::EpilogueKind epilogue = passes::EpilogueKind::None;
     passes::TargetLimits limits;
     backend::CudaCodegenOptions codegen_opts;
 };

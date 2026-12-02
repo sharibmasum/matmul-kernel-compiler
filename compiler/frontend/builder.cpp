@@ -136,6 +136,9 @@ CompiledKernel compile(const MatmulExpr& expr,
     ir::KernelIR kernel = expr.to_ir(opts.kernel_name);
 
     passes::PassManager pm = make_default_pass_manager();
+    if (opts.epilogue != passes::EpilogueKind::None) {
+        pm.add_pass(std::make_unique<passes::EpilogueFusionPass>(opts.epilogue));
+    }
     passes::PassManagerOptions pm_opts;
     pm_opts.dump_dir = opts.dump_dir;
     pm_opts.stop_after = opts.stop_after;

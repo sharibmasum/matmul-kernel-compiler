@@ -180,6 +180,8 @@ inline float eval_float_expr(const ir::ExprPtr& expr,
                 return l / r;
             case ir::BinOp::Mod:
                 throw std::runtime_error("IR eval: float modulo unsupported");
+            case ir::BinOp::Max:
+                return std::max(l, r);
         }
     }
     if (const auto* ld = std::get_if<ir::Load>(&expr->node)) {
@@ -232,6 +234,8 @@ inline int64_t eval_int_expr(const ir::ExprPtr& expr,
                 return l / r;
             case ir::BinOp::Mod:
                 return l % r;
+            case ir::BinOp::Max:
+                return std::max(l, r);
         }
     }
     throw std::runtime_error("IR eval: unexpected int expression");
@@ -490,7 +494,8 @@ inline void eval_gemm_ir(const ir::KernelIR& kernel,
                          int K,
                          const float* A,
                          const float* B,
-                         float* C) {
+                         float* C,
+                         const float* bias = nullptr) {
     ir::VerifyResult check = ir::verify_ir(kernel);
     if (!check.ok) {
         throw std::runtime_error("Cannot evaluate invalid IR: " + check.errors[0]);
@@ -502,6 +507,10 @@ inline void eval_gemm_ir(const ir::KernelIR& kernel,
     shared.global_buffers["B"] =
         detail::RuntimeBuffer{{K, N}, {}, const_cast<float*>(B)};
     shared.global_buffers["C"] = detail::RuntimeBuffer{{M, N}, {}, C};
+    if (bias != nullptr) {
+        shared.global_buffers["bias"] =
+            detail::RuntimeBuffer{{N}, {}, const_cast<float*>(bias)};
+    }
 
     detail::ThreadEnv root_env;
     root_env.vars["M"] = M;

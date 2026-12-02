@@ -22,6 +22,8 @@ int binop_precedence(ir::BinOp op) {
         case ir::BinOp::Div:
         case ir::BinOp::Mod:
             return 2;
+        case ir::BinOp::Max:
+            return 3;
     }
     return 0;
 }
@@ -177,6 +179,9 @@ class CudaEmitter {
             return var->name;
         }
         if (const auto* bin = std::get_if<ir::BinaryOp>(&expr->node)) {
+            if (bin->op == ir::BinOp::Max) {
+                return "fmaxf(" + emit_expr(bin->lhs, 0) + ", " + emit_expr(bin->rhs, 0) + ")";
+            }
             int prec = binop_precedence(bin->op);
             bool parens = prec < parent_prec;
             int rhs_prec = (bin->op == ir::BinOp::Sub || bin->op == ir::BinOp::Div ||

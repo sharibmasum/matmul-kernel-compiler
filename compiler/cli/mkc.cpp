@@ -11,6 +11,7 @@
 #include "compiler/ir/ir.hpp"
 #include "compiler/ir/printer.hpp"
 #include "compiler/ir/verifier.hpp"
+#include "compiler/passes/fusion.hpp"
 #include "compiler/passes/pass_manager.hpp"
 #include "compiler/passes/reg_blocking.hpp"
 #include "compiler/passes/schedule.hpp"
@@ -29,8 +30,8 @@ void print_usage(const char* prog) {
               << " [--out <file.cuh>] [--dump-ir <file.ir>]\n"
               << "  " << prog
               << " compile [--input <file.mkc>] [--schedule <schedule.json>] [--name <kernel_name>]"
-              << " [--M <m>] [--N <n>] [--K <k>] [--stop-after <pass>]"
-              << " [--dump-dir <dir>] [--dump-ir <file.ir>] [--out <file.cuh>]\n"
+              << " [--M <m>] [--N <n>] [--K <k>] [--fuse <none|bias|relu|bias_relu>]"
+              << " [--stop-after <pass>] [--dump-dir <dir>] [--dump-ir <file.ir>] [--out <file.cuh>]\n"
               << "  " << prog
               << " autotune --M <m> --N <n> --K <k> [--cache <cache.json>]"
               << " [--out <best_schedule.json>] [--emit-cuda <file.cuh>]"
@@ -120,6 +121,7 @@ int run_compile(int argc, char** argv) {
     std::string dump_dir;
     std::string dump_ir_path;
     std::string out_path;
+    std::string fuse_kind_str;
     int M = 0;
     int N = 0;
     int K = 0;
@@ -148,6 +150,8 @@ int run_compile(int argc, char** argv) {
             dump_ir_path = next_val(arg);
         } else if (arg == "--out") {
             out_path = next_val(arg);
+        } else if (arg == "--fuse") {
+            fuse_kind_str = next_val(arg);
         } else if (arg == "--M") {
             M = std::stoi(next_val(arg));
         } else if (arg == "--N") {
@@ -216,6 +220,17 @@ int run_compile(int argc, char** argv) {
     pm.add_pass(std::make_unique<mkc::passes::RegBlockingPass>());
     pm.add_pass(std::make_unique<mkc::passes::UnrollingPass>());
     pm.add_pass(std::make_unique<mkc::passes::VectorizePass>());
+    if (!fuse_kind_str.empty()) {
+        try {
+            auto kind = mkc::passes::parse_epilogue_kind(fuse_kind_str);
+            if (kind != mkc::passes::EpilogueKind::None) {
+                pm.add_pass(std::make_unique<mkc::passes::EpilogueFusionPass>(kind));
+            }
+        } catch (const std::exception& ex) {
+            std::cerr << "Error: " << ex.what() << "\n";
+            return 1;
+        }
+    }
 
     mkc::passes::PassManagerOptions opts;
     opts.dump_dir = dump_dir;

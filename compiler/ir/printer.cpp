@@ -16,6 +16,8 @@ int binop_precedence(BinOp op) {
         case BinOp::Div:
         case BinOp::Mod:
             return 2;
+        case BinOp::Max:
+            return 3;
     }
     return 0;
 }
@@ -54,6 +56,14 @@ void write_expr(std::ostringstream& out, const ExprPtr& expr, int parent_prec = 
     } else if (const auto* var = std::get_if<Var>(&expr->node)) {
         out << var->name;
     } else if (const auto* bin = std::get_if<BinaryOp>(&expr->node)) {
+        if (bin->op == BinOp::Max) {
+            out << "max(";
+            write_expr(out, bin->lhs, 0);
+            out << ", ";
+            write_expr(out, bin->rhs, 0);
+            out << ")";
+            return;
+        }
         int prec = binop_precedence(bin->op);
         bool need_parens = prec < parent_prec;
         if (need_parens) {

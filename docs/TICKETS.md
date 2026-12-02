@@ -42,7 +42,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-018` | Text mini-language frontend (matmul + schedule parser) | M3 | Full | P2 | ✅ Done | `MKC-016` |
 | `MKC-019` | Full autotuned sweep (`N=512–8192`) & 4-way comparison plots | M4 | Full | P2 | ✅ Done | `MKC-017` |
 | `MKC-020` | Results write-up (`docs/results.md`) & README update | M4 | Full | P2 | ✅ Done | `MKC-019` |
-| `MKC-021` | Stretch: Matmul + bias-add + ReLU fusion pass | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
+| `MKC-021` | Stretch: Matmul + bias-add + ReLU fusion pass | M5 | Stretch | P3 | ✅ Done | `MKC-015` |
 | `MKC-022` | Stretch: LLVM IR → NVPTX backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 | `MKC-023` | Stretch: OpenCL backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 
@@ -213,6 +213,6 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 
 *Scheduled only after Milestone M4 ships cleanly.*
 
-- **`MKC-021` — Matmul + Bias-Add + ReLU Fusion Pass** (`FR-18`): Fuse epilogue bias-add and ReLU into register write-back to eliminate an extra global memory round-trip.
+- **`MKC-021` — Matmul + Bias-Add + ReLU Fusion Pass** (`FR-18`, ✅ Done): Fuses row-broadcast bias addition and ReLU (`BinOp::Max` → `fmaxf`) into `C_reg` prior to global write-back, composing cleanly with `float4` stores ([`compiler/passes/fusion.hpp`](../compiler/passes/fusion.hpp), [`tests/golden/07_fusion_bias_relu.ir`](../tests/golden/07_fusion_bias_relu.ir), [`tests/test_pass_fusion.cpp`](../tests/test_pass_fusion.cpp)).
 - **`MKC-022` — LLVM IR → NVPTX Backend** (`FR-19`): Lower `KernelIR` directly to LLVM IR (`nvptx64-nvidia-cuda`) and PTX via `llc`, executing through the CUDA Driver API.
 - **`MKC-023` — OpenCL Backend** (`FR-20`): Lower the same post-pass IR to OpenCL C (`__kernel`, `__local`, `barrier`) without modifying any optimization pass.
