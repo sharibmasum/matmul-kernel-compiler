@@ -113,7 +113,7 @@ ir::StmtPtr rewrite_ab_loads_stmt(const ir::StmtPtr& stmt, const Schedule& sched
         return ir::make_accumulate(acc->buffer, std::move(new_indices),
                                    rewrite_ab_loads_expr(acc->value, sched));
     }
-    if (const auto* alloc = std::get_if<ir::AllocBuffer>(&stmt->node)) {
+    if (std::holds_alternative<ir::AllocBuffer>(stmt->node)) {
         return detail::clone_stmt(stmt);
     }
     if (std::holds_alternative<ir::Sync>(stmt->node)) {
@@ -194,21 +194,25 @@ void SmemStagingPass::run(ir::KernelIR& kernel, const Schedule& schedule) {
     // 2. Build cooperative global -> shared load loops inside ko.
     auto make_tid = [&]() { return detail::make_scaled_add("ty", threads_x, "tx"); };
 
-    auto load_a_row = ir::make_div(ir::make_var("load_a"), ir::make_int(schedule.tile_k));
-    auto load_a_col = ir::make_mod(ir::make_var("load_a"), ir::make_int(schedule.tile_k));
+    auto as_row = ir::make_div(ir::make_var("load_a"), ir::make_int(schedule.tile_k));
+    auto as_col = ir::make_mod(ir::make_var("load_a"), ir::make_int(schedule.tile_k));
+    auto a_row = detail::clone_expr(as_row);
+    auto a_col = detail::clone_expr(as_col);
     auto store_as = ir::make_store(
-        "As", {detail::clone_expr(load_a_row), detail::clone_expr(load_a_col)},
-        ir::make_load("A", {make_tile_coord("bi", schedule.tile_m, std::move(load_a_row)),
-                            make_tile_coord("ko", schedule.tile_k, std::move(load_a_col))}));
+        "As", {std::move(as_row), std::move(as_col)},
+        ir::make_load("A", {make_tile_coord("bi", schedule.tile_m, std::move(a_row)),
+                            make_tile_coord("ko", schedule.tile_k, std::move(a_col))}));
     auto load_a_loop = ir::make_for("load_a", make_tid(), ir::make_int(as_elems),
                                     std::move(store_as), ir::make_int(num_threads));
 
-    auto load_b_row = ir::make_div(ir::make_var("load_b"), ir::make_int(schedule.tile_n));
-    auto load_b_col = ir::make_mod(ir::make_var("load_b"), ir::make_int(schedule.tile_n));
+    auto bs_row = ir::make_div(ir::make_var("load_b"), ir::make_int(schedule.tile_n));
+    auto bs_col = ir::make_mod(ir::make_var("load_b"), ir::make_int(schedule.tile_n));
+    auto b_row = detail::clone_expr(bs_row);
+    auto b_col = detail::clone_expr(bs_col);
     auto store_bs = ir::make_store(
-        "Bs", {detail::clone_expr(load_b_row), detail::clone_expr(load_b_col)},
-        ir::make_load("B", {make_tile_coord("ko", schedule.tile_k, std::move(load_b_row)),
-                            make_tile_coord("bj", schedule.tile_n, std::move(load_b_col))}));
+        "Bs", {std::move(bs_row), std::move(bs_col)},
+        ir::make_load("B", {make_tile_coord("ko", schedule.tile_k, std::move(b_row)),
+                            make_tile_coord("bj", schedule.tile_n, std::move(b_col))}));
     auto load_b_loop = ir::make_for("load_b", make_tid(), ir::make_int(bs_elems),
                                     std::move(store_bs), ir::make_int(num_threads));
 
