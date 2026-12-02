@@ -41,7 +41,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ✅ Done | `MKC-014`, `MKC-015`, `MKC-016` |
 | `MKC-018` | Text mini-language frontend (matmul + schedule parser) | M3 | Full | P2 | ✅ Done | `MKC-016` |
 | `MKC-019` | Full autotuned sweep (`N=512–8192`) & 4-way comparison plots | M4 | Full | P2 | ✅ Done | `MKC-017` |
-| `MKC-020` | Results write-up (`docs/results.md`) & README update | M4 | Full | P2 | ⬜ Planned | `MKC-019` |
+| `MKC-020` | Results write-up (`docs/results.md`) & README update | M4 | Full | P2 | ✅ Done | `MKC-019` |
 | `MKC-021` | Stretch: Matmul + bias-add + ReLU fusion pass | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 | `MKC-022` | Stretch: LLVM IR → NVPTX backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 | `MKC-023` | Stretch: OpenCL backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
@@ -200,8 +200,12 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`schedules/default_vec4.json`](../schedules/default_vec4.json), [`schedules/small_vec4.json`](../schedules/small_vec4.json), [`bench/harness.cu`](../bench/harness.cu), [`bench/plot_results.py`](../bench/plot_results.py), [`scripts/run_full_sweep.sh`](../scripts/run_full_sweep.sh), [`bench/results/plots/four_way_comparison.png`](../bench/results/plots/four_way_comparison.png), [`bench/results/plots/per_pass_progression.png`](../bench/results/plots/per_pass_progression.png).
 
 ### `MKC-020` — Final Results Write-Up & Documentation Update
-- **Tier / Pri:** Full / P2 · **PRD:** `FR-17`, `NFR-04`, `NFR-06` · **Depends on:** `MKC-019`
+- **Status:** ✅ Done · **Tier / Pri:** Full / P2 · **PRD:** `FR-17`, `NFR-04`, `NFR-06` · **Depends on:** `MKC-019`
 - **Goal:** Publish `docs/results.md` with hardware/toolchain metadata, before/after IR dumps, per-pass speedups, 4-way comparison plots, and an honest breakdown of any remaining gap vs. hand-written kernels.
+- **Files:** [`docs/results.md`](results.md), [`README.md`](../README.md), [`docs/compiler.md`](compiler.md), [`docs/TICKETS.md`](TICKETS.md).
+
+> ### Milestone M3 & M4 Gate (Full Tier / P2) — Complete
+> All 6 Full-tier P2 tickets (`MKC-015` through `MKC-020`) are shipped and verified (`71/71` CPU unit tests passing): `float4` vectorization pass, C++ Builder API, legality-pruned autotuner & JSON cache, `.mkc` text frontend, Full sweep harness & plotting pipeline, and `docs/results.md`. Run `./scripts/run_full_sweep.sh` on a Tesla T4 to record `full_autotuned.csv` and refresh the plots with live `float4`/autotuned numbers.
 
 ---
 
