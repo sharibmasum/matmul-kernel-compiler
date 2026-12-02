@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(ENABLE_CUDA "Enable CUDA targets (requires nvcc)" OFF)
+option(ENABLE_OPENCL "Enable OpenCL host runner target (requires OpenCL ICD/framework)" OFF)
 option(MKC_BUILD_TESTS "Build CPU-only unit tests" ON)
 
 # Compiler warnings for our own C++ targets
@@ -37,6 +38,7 @@ set(MKC_SOURCES
     compiler/autotune/autotuner.cpp
     compiler/backend/cuda_codegen.cpp
     compiler/backend/llvm_nvptx_codegen.cpp
+    compiler/backend/opencl_codegen.cpp
 )
 
 add_library(mkc_compiler STATIC ${MKC_SOURCES})
@@ -154,6 +156,16 @@ if(ENABLE_CUDA)
 endif()
 
 # ---------------------------------------------------------------------------
+# Optional OpenCL host validation runner (macOS OpenCL.framework / Linux ICD)
+# ---------------------------------------------------------------------------
+if(ENABLE_OPENCL)
+    find_package(OpenCL REQUIRED)
+    add_executable(mkc_opencl_runner bench/opencl_runner.cpp)
+    target_link_libraries(mkc_opencl_runner PRIVATE mkc_compiler OpenCL::OpenCL mkc_warnings)
+    target_include_directories(mkc_opencl_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+endif()
+
+# ---------------------------------------------------------------------------
 # Unit tests (CPU-only, GoogleTest via FetchContent)
 # ---------------------------------------------------------------------------
 if(MKC_BUILD_TESTS)
@@ -185,6 +197,7 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_ir_printer_verifier tests/test_ir_printer_verifier.cpp)
     mkc_add_test(test_cuda_codegen_naive tests/test_cuda_codegen_naive.cpp)
     mkc_add_test(test_llvm_nvptx_codegen tests/test_llvm_nvptx_codegen.cpp)
+    mkc_add_test(test_opencl_codegen tests/test_opencl_codegen.cpp)
     mkc_add_test(test_cpu_ref tests/test_cpu_ref.cpp)
     mkc_add_test(test_legality tests/test_legality.cpp)
     mkc_add_test(test_pass_manager tests/test_pass_manager.cpp)

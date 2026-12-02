@@ -234,6 +234,16 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
   - `vector_width == 4` → `<4 x float>` `align 16` loads/stores (and `insertelement` packing for register arrays); `BinOp::Max` → `fcmp ogt` + `select`; unroll factors → `!llvm.loop.unroll.count`; kernel entry marked via `!nvvm.annotations`.
 - Lower to PTX with `llc -march=nvptx64 -mcpu=sm_75 -O3 <file.ll> -o <file.ptx>`, or invoke via CLI: `mkc compile --input examples/gemm_vec4.mkc --target llvm-nvptx --out build/gemm.ll`.
 
+### 8.2 OpenCL C Backend (`MKC-023`)
+*Entry points:* `compiler/backend/opencl_codegen.hpp`, `compiler/backend/opencl_codegen.cpp`, `bench/opencl_runner.cpp`, `tests/test_opencl_codegen.cpp`.
+
+- Lowers the exact same post-pass `KernelIR` (zero changes to any optimization pass) into portable OpenCL C 1.2+ (`.cl`):
+  - `__kernel void <name>(...)` with `__global const float*` inputs and `__global float*` outputs.
+  - `BlockX/Y/Z` → `get_group_id(0/1/2)`, `ThreadX/Y/Z` → `get_local_id(0/1/2)`, `Shared` → `__local`, `Sync` → `barrier(CLK_LOCAL_MEM_FENCE)`.
+  - `vector_width == 4` → `vload4`/`vstore4` (and `(float4)(...)` packing on register arrays), `BinOp::Max` → `fmax`, `#pragma unroll`.
+- Invoke via CLI: `mkc compile --input examples/gemm_vec4.mkc --fuse bias_relu --target opencl --out build/gemm.cl`.
+- Build & run live desktop OpenCL validation with `cmake -B build-ocl -DENABLE_CUDA=OFF -DENABLE_OPENCL=ON && cmake --build build-ocl --target mkc_opencl_runner && ./build-ocl/mkc_opencl_runner`.
+
 ---
 
 ## 7. Validation & Benchmark Harness
