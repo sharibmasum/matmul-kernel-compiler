@@ -1,0 +1,163 @@
+# Matmul Kernel Compiler (`mkc`) — Architecture & Reference
+
+**Related Docs:** [README](../README.md) · [Product Requirements Document](PRD.md) · [Engineering Roadmap & Tickets](TICKETS.md)
+
+This document is the living technical reference for the Matmul Kernel Compiler (`mkc`), covering the architecture, locked design decisions, IR specification, optimization passes, CUDA backend, and build/test workflows.
+
+---
+
+## 1. Pipeline Architecture
+
+```text
+  [Algorithm / Naive Builder]
+               │
+               ▼
+       Loop-Nest IR (KernelIR)
+               │
+               ├──► IR Verifier (verify_ir)
+               ├──► Deterministic IR Dumper (dump_ir)
+               │
+               ▼
+     [Optimization Passes (M2/M3)]
+       (tiling -> thread_mapping -> smem_staging -> reg_blocking -> unrolling -> vectorize)
+               │
+               ▼
+       CUDA C Backend (emit_cuda)
+               │
+               ▼
+     Generated .cuh Kernel + Launch Wrapper
+               │
+               ▼
+     Validation & Benchmark Harness (CPU ref + cuBLAS + CSV)
+```
+
+---
+
+## 2. Locked Design Decisions
+
+- **Language & Build:** C++17 with CMake (`>= 3.20`). CPU-only compiler targets are decoupled from CUDA (`-DENABLE_CUDA=OFF` by default) so all IR, pass, verifier, and codegen unit tests run without a GPU (macOS / Linux CI).
+- **Target Architecture:** NVIDIA Tesla T4 (`sm_75`, Turing) with `max_threads_per_block = 1024` and `max_shared_mem_bytes = 49152` (48 KiB).
+- **Data Layout & Precision:** FP32 (`float`) row-major matrices `A[M, K]`, `B[K, N]`, `C[M, N]` computing `C = A * B` (`C[i, j] += A[i, k] * B[k, j]`).
+- **Real IR Transformations:** Every pass transforms `KernelIR` AST nodes directly — never string-templating CUDA kernels.
+- **Determinism (NFR-07):** Both `dump_ir()` and `emit_cuda()` are 100% deterministic (no pointer addresses, hash-map iteration order, or timestamps in output).
+- **Numeric Validation Tolerance (NFR-01):** `|got - ref| <= 1e-3 * max(1.0, |ref|)`, matching `src/common.cuh`.
+- **Legacy Repo Preservation:** Existing hand-written CUDA kernels in `src/kernels/` remain untouched and can be benchmarked side-by-side.
+
+---
+
+## 3. Build, Test & Toolchain
+
+### Pinned Toolchain Versions (NFR-08)
+| Tool | Minimum / Pinned Version |
+| :--- | :--- |
+| CMake | `>= 3.20` (tested `3.29.3`) |
+| C++ Compiler | C++17 (`AppleClang >= 15`, `GCC >= 11`, `Clang >= 15`) |
+| Unit Test Framework | GoogleTest `v1.14.0` (via CMake `FetchContent`) |
+| CUDA / `nvcc` (GPU host) | `>= 12.0`, `sm_75` (Tesla T4) |
+| NVIDIA Driver (GPU host) | `>= 525.x` |
+
+Run `./scripts/setup.sh` to inspect your local toolchain.
+
+### CPU-Only Build & Test (macOS / Linux / CI)
+```bash
+cmake -B build -DENABLE_CUDA=OFF
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+### Emit Naive IR & CUDA Kernel via CLI
+```bash
+./build/mkc emit-naive --out build/mkc_naive.cuh --dump-ir build/mkc_naive.ir
+```
+
+### CUDA Build & Benchmark (GPU Host / Tesla T4)
+```bash
+cmake -B build-cuda -DENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75
+cmake --build build-cuda -j
+./build-cuda/mkc_bench --csv bench/results/naive_baseline.csv
+```
+
+---
+
+## 4. Loop-Nest IR Reference
+
+*Entry points:* `compiler/ir/ir.hpp`, `compiler/ir/ir.cpp`, `compiler/ir/printer.hpp`, `compiler/ir/verifier.hpp`.
+
+### 4.1 Core Data Structures (`namespace mkc::ir`)
+- **`Buffer`**: `name`, `dtype` (`FP32`, `FP32x4`), `shape` (`std::vector<ExprPtr>`), `scope` (`Global`, `Shared`, `Register`), `is_const`.
+- **`Expr`** (variant): `IntLit`, `FloatLit`, `Var`, `BinaryOp` (`+`, `-`, `*`, `/`, `%`), `Load(buffer, indices)`.
+- **`Stmt`** (variant):
+  - `ForLoop(var, start, end, step, binding, unroll_factor, body)` — `binding` is one of `None`, `BlockX/Y/Z`, `ThreadX/Y/Z`.
+  - `Store(buffer, indices, value)` — `buf[...] = val`.
+  - `Accumulate(buffer, indices, value)` — `buf[...] += val`.
+  - `AllocBuffer(buffer, init_value)` — declares a `Shared` or `Register` tile inside a scope.
+  - `Sync` — lowers to `__syncthreads()`.
+  - `Block(stmts)` — sequential statement list with lexical buffer scoping.
+- **`KernelIR`**: `name`, `params` (`{"M", "N", "K"}`), optional concrete `problem_m/n/k`, `inputs`, `outputs`, `root`, and optional `LaunchConfig { grid, block }`.
+- **Naive Constructor:** `build_naive_matmul_ir(M, N, K, name)` produces:
+  ```text
+  kernel matmul_naive_gen(M, N, K) {
+    in  A: global f32[M, K]
+    in  B: global f32[K, N]
+    out C: global f32[M, N]
+
+    for i in 0..M:
+      for j in 0..N:
+        for k in 0..K:
+          C[i, j] += A[i, k] * B[k, j]
+  }
+  ```
+
+### 4.2 Deterministic IR Printer & Verifier
+- **`dump_ir(const KernelIR&)`**: Deterministic, precedence-aware text dump used for deliverables and golden-IR tests.
+- **`verify_ir(const KernelIR&)`**: Checks kernel/parameter validity, undeclared variables and buffers, index rank vs. buffer shape rank, writes to `const` input buffers, invalid loop steps (`<= 0`) or constant bounds (`end < start`), duplicate buffer declarations, and `Sync` outside a device/block context.
+
+---
+
+## 5. Optimization Passes
+
+*(Sections reserved for Milestone M2 / M3 passes)*
+
+### 5.1 Tiling (`MKC-009`)
+*Pending.*
+
+### 5.2 Thread Mapping (`MKC-010`)
+*Pending.*
+
+### 5.3 Shared-Memory Staging (`MKC-011`)
+*Pending.*
+
+### 5.4 Register Blocking (`MKC-012`)
+*Pending.*
+
+### 5.5 Inner-Loop Unrolling (`MKC-013`)
+*Pending.*
+
+### 5.6 Vectorized Loads (`MKC-015`)
+*Pending.*
+
+---
+
+## 6. CUDA C Backend
+
+*Entry points:* `compiler/backend/cuda_codegen.hpp`, `compiler/backend/cuda_codegen.cpp`, `compiler/cli/mkc.cpp`.
+
+- **`emit_cuda(const KernelIR&, const CudaCodegenOptions&)`** verifies the IR first and lowers it deterministically into a `.cuh` header containing:
+  1. `__global__ void <name>(int M, int N, int K, const float* A, const float* B, float* C)`
+  2. `inline void launch_<name>(..., cudaStream_t stream = 0)`
+- **Unbound naive lowering:** When no thread bindings or `LaunchConfig` are present on a 2+ level loop nest (`i -> j -> ...`), outer `i` (row) is mapped to `blockIdx.y * blockDim.y + threadIdx.y` and `j` (col) to `blockIdx.x * blockDim.x + threadIdx.x` (default `dim3(16, 16, 1)`) with bounds guards (`i < M && j < N`). The output element is zero-initialized before the reduction loop so repeated benchmark launches are idempotent.
+- **Bound/staged IR lowering:** Already supports `ThreadBinding` (`blockIdx`/`threadIdx`), `__shared__` and register array `AllocBuffer`, `#pragma unroll <N>`, and `__syncthreads()`, ready for M2 passes.
+- **CLI (`mkc`):** `mkc emit-naive [--name <name>] [--M <m>] [--N <n>] [--K <k>] [--out <file.cuh>] [--dump-ir <file.ir>]`.
+
+---
+
+## 7. Validation & Benchmark Harness
+
+*Entry points:* `bench/cpu_ref.hpp`, `bench/harness.cu`, `src/common.cuh`.
+
+- **CPU Reference (`bench/cpu_ref.hpp`):** FP64-accumulated row-major GEMM `cpu_matmul_ref()` and `validate_outputs()` using `|got - ref| <= 1e-3 * max(1.0, |ref|)` (reporting `max_abs_error` and rejecting `NaN`/`Inf`).
+- **Median Timing (`src/common.cuh`):** `timeMS()` runs a warm-up launch followed by per-run CUDA event timing and returns the **median** latency in ms (NFR-05).
+- **Benchmark Harness (`bench/harness.cu`):**
+  1. Validates `mkc_naive_gen` against `cpu_matmul_ref` on `64x64x64`, `128x128x128`, and rectangular `73x117x59`.
+  2. Benchmarks `cublas`, `hand_naive`, `hand_warptiling`, and `mkc_naive_gen` across `N = 512, 1024, 2048, 4096, 8192`, validating every kernel against cuBLAS and rejecting failures.
+  3. Writes standardized CSV (`--csv <path>`) with hardware/toolchain metadata header (`gpu_name`, `driver_version`, `cuda_runtime_version`, `nvcc_version`, `date_utc`) and columns `kernel,variant,schedule_id,N,time_ms_median,gflops,pct_of_cublas,max_abs_error`.

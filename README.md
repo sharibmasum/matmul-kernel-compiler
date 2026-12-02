@@ -1,8 +1,17 @@
-# SGEMM From Scratch
+# SGEMM From Scratch & Matmul Kernel Compiler (`mkc`)
 
-CUDA FP32 matrix multiplication, optimized from a naive kernel to a warptiled kernel across 7 steps, reaching up to **87.2% of cuBLAS** at N=2048.
+A two-part GPU performance engineering and compiler project in C++17 and CUDA:
 
-## Overview
+1. **Hand-Optimized CUDA SGEMM (`src/`):** FP32 matrix multiplication optimized from a naive kernel to a warptiled kernel across 7 steps, reaching up to **87.2% of cuBLAS** at `N = 2048` on an NVIDIA Tesla T4 (and exceeding cuBLAS's heuristic kernel pick at `N = 4096` / `8192`).
+2. **Matmul Kernel Compiler (`compiler/`):** A C++17 loop-nest compiler (`mkc`) that automates those hand-written GPU optimizations as composable IR-to-IR passes, with deterministic IR dumps, a structural verifier, a CUDA C backend, CPU-only unit tests, and an integrated CSV benchmark harness.
+
+**Documentation:** [Product Requirements (`docs/PRD.md`)](docs/PRD.md) · [Compiler Reference (`docs/compiler.md`)](docs/compiler.md) · [Roadmap & Tickets (`docs/TICKETS.md`)](docs/TICKETS.md)
+
+---
+
+## Part 1: Hand-Optimized CUDA SGEMM
+
+### Overview
 
 This project is a hands-on exercise in GPU performance engineering. It starts from the simplest possible CUDA matrix-multiply kernel and rewrites it kernel by kernel, measuring the real effect of each classic optimization against NVIDIA's cuBLAS as the reference target:
 
@@ -33,7 +42,7 @@ for row-major A (M×K), B (K×N), and C (M×N).
 - **Correctness:** every kernel is checked element by element against `cublasSgemm` (relative tolerance 1e-3) at every size, and a kernel's throughput only counts if it passes.
 
 ```cpp
-// src/common.cuh (lines 44-54)
+// src/common.cuh (lines 64-74)
 inline bool matches(const float *got, const float *ref, size_t count)
 {
     for (size_t i = 0; i < count; i++)
@@ -220,24 +229,100 @@ cuBLAS reached 4191.0 GFLOPS in this run.
 
 The one skipped row (`TN=8` with `BK=8`) is deliberately illegal. It fails the "a `float4` load must cover a whole row" constraint, and it is included specifically to confirm the guard rejects it instead of silently miscompiling.
 
-## Repository layout
+---
 
-```
-src/
-├── common.cuh              # shared helpers, including the correctness check
-├── autotune.cu             # configuration sweep harness
-└── kernels/
-    ├── 01_naive.cuh
-    ├── 02_gmem_coalescing.cuh
-    ├── 03_smem_blocking.cuh
-    ├── 04_1d_blocktiling.cuh
-    ├── 05_2d_blocktiling.cuh
-    ├── 06_vectorize.cuh
-    ├── 07_autotuned.cuh
-    └── 08_warptiling.cuh
+## Part 2: Matmul Kernel Compiler (`mkc`)
+
+After optimizing SGEMM by hand, `mkc` turns each GPU optimization into a real compiler pass over a structured loop-nest intermediate representation (IR) — decoupling the math (`C[i, j] += A[i, k] * B[k, j]`) from the schedule (tile sizes, thread mapping, unrolling, vector width).
+
+```text
+Naive Matmul / Frontend
+        │
+        ▼
+  Loop-Nest IR (KernelIR) ──► IR Verifier & Deterministic IR Dumper
+        │
+        ▼
+  Optimization Passes (M2/M3: tiling → thread_mapping → smem_staging → reg_blocking → unrolling → vectorize)
+        │
+        ▼
+  CUDA C Backend (emit_cuda) ──► Generated .cuh Kernel + Launch Wrapper
+        │
+        ▼
+  Validation & Benchmark Harness (CPU Ref + cuBLAS + Hand-Written SGEMM → CSV)
 ```
 
-<!-- TODO: add "Building and running" instructions (nvcc flags / Makefile / CMake commands, and the -lcublas link) once confirmed. -->
+### Current Progress (Milestones M0–M1 / P0 Complete)
+- **Loop-Nest IR (`compiler/ir/`):** Typed buffers (`FP32`, `FP32x4`), explicit memory scopes (`Global`, `Shared`, `Register`), loops with thread bindings and unroll factors, buffer allocations, and `Sync` barriers.
+- **Deterministic Printer & Verifier:** Byte-identical IR text dumps and structural well-formedness verification (undeclared vars/buffers, rank mismatches, invalid bounds/steps, const-buffer writes, illegal `Sync` context).
+- **CUDA C Backend v1 & `mkc` CLI (`compiler/backend/`, `compiler/cli/`):** Lowers verified IR into compilable `.cuh` kernels and launch wrappers (`launch_<name>`).
+- **CPU Reference & Benchmark Harness (`bench/`):** FP64-accumulated CPU reference for small/rectangular checks (`64`, `128`, `73×117×59`), median CUDA event timing (`src/common.cuh`), cuBLAS validation across `N = 512–8192`, and standardized CSV export.
+- **CPU-Only CI & Tests (`.github/workflows/ci.yml`, `tests/`):** 20 GoogleTest unit tests running on Linux & macOS without requiring a GPU.
+
+See [docs/TICKETS.md](docs/TICKETS.md) for the full milestone roadmap (M2 core optimization passes, M3 vectorization/frontends/autotuner, M4 plots & write-up, M5 stretch goals).
 
 ---
+
+## Building and Running
+
+### CPU-Only Compiler Build & Unit Tests (macOS / Linux — No GPU Required)
+
+```bash
+cmake -B build -DENABLE_CUDA=OFF
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+Emit the naive IR dump and generated CUDA kernel with the CLI:
+
+```bash
+./build/mkc emit-naive --out build/mkc_naive.cuh --dump-ir build/mkc_naive.ir
+```
+
+### CUDA Build & Benchmarks (NVIDIA Tesla T4 / `nvcc`)
+
+```bash
+cmake -B build-cuda -DENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=75
+cmake --build build-cuda -j
+
+# Run the integrated compiler + cuBLAS + hand-written benchmark harness (writes CSV)
+./build-cuda/mkc_bench --csv bench/results/naive_baseline.csv
+
+# Or run the original hand-written SGEMM benchmark binary directly
+./build-cuda/sgemm_legacy
+```
+
+Check your local toolchain against pinned versions:
+
+```bash
+./scripts/setup.sh
+```
+
+## Repository layout
+
+```text
+.
+├── CMakeLists.txt              # C++17 CPU-only & optional CUDA build
+├── .github/workflows/ci.yml    # Automated CPU-only CI (Linux & macOS)
+├── compiler/
+│   ├── ir/                     # Loop-nest IR AST, deterministic printer, verifier
+│   ├── backend/                # Deterministic CUDA C backend (emit_cuda)
+│   ├── cli/                    # mkc command-line driver
+│   ├── passes/                 # Schedule, legality checker & optimization passes (M2)
+│   ├── frontend/               # C++ builder API & .mkc text parser (M3)
+│   └── autotune/               # Schedule search & per-size cache (M3)
+├── bench/
+│   ├── cpu_ref.hpp             # FP64-accumulated CPU reference & validator
+│   └── harness.cu              # CPU ref + cuBLAS + hand-written + generated CSV harness
+├── src/
+│   ├── common.cuh              # Shared CUDA helpers (median timeMS, matches)
+│   ├── main.cu                 # Original hand-written SGEMM sweep
+│   ├── autotune.cu             # Hand-written template configuration sweep
+│   └── kernels/                # 01_naive.cuh → 08_warptiling.cuh
+├── tests/                      # CPU-only GoogleTest suite (20 tests)
+├── scripts/setup.sh            # Toolchain version check & build helper
+└── docs/
+    ├── PRD.md                  # Product Requirements Document
+    ├── compiler.md             # Compiler architecture & IR/backend reference
+    └── TICKETS.md              # Engineering roadmap & milestone tracker
+```
 

@@ -1,0 +1,112 @@
+cmake_minimum_required(VERSION 3.20)
+project(matmul_kernel_compiler VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(ENABLE_CUDA "Enable CUDA targets (requires nvcc)" OFF)
+option(MKC_BUILD_TESTS "Build CPU-only unit tests" ON)
+
+# Compiler warnings for our own C++ targets
+add_library(mkc_warnings INTERFACE)
+target_compile_options(mkc_warnings INTERFACE
+    $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>
+)
+
+# ---------------------------------------------------------------------------
+# Core compiler library (CPU-only, no CUDA dependency)
+# ---------------------------------------------------------------------------
+set(MKC_SOURCES
+    compiler/ir/ir.cpp
+    compiler/ir/printer.cpp
+    compiler/ir/verifier.cpp
+    compiler/backend/cuda_codegen.cpp
+)
+
+add_library(mkc_compiler STATIC ${MKC_SOURCES})
+target_include_directories(mkc_compiler PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(mkc_compiler PUBLIC mkc_warnings)
+
+# ---------------------------------------------------------------------------
+# Compiler CLI (CPU-only)
+# ---------------------------------------------------------------------------
+add_executable(mkc compiler/cli/mkc.cpp)
+target_link_libraries(mkc PRIVATE mkc_compiler mkc_warnings)
+
+# ---------------------------------------------------------------------------
+# Optional CUDA targets (requires nvcc / CUDA Toolkit)
+# ---------------------------------------------------------------------------
+if(ENABLE_CUDA)
+    enable_language(CUDA)
+    find_package(CUDAToolkit REQUIRED)
+
+    set(CMAKE_CUDA_STANDARD 17)
+    set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+    if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+        # Default to Tesla T4 (Turing, sm_75)
+        set(CMAKE_CUDA_ARCHITECTURES 75)
+    endif()
+
+    # Original hand-written SGEMM benchmark binary (untouched)
+    add_executable(sgemm_legacy src/main.cu)
+    target_include_directories(sgemm_legacy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(sgemm_legacy PRIVATE CUDA::cublas)
+
+    # Generated naive kernel header produced by mkc CLI at build time
+    set(MKC_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    set(MKC_GEN_NAIVE_CUH "${MKC_GEN_DIR}/mkc_naive.cuh")
+    add_custom_command(
+        OUTPUT "${MKC_GEN_NAIVE_CUH}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${MKC_GEN_DIR}"
+        COMMAND mkc emit-naive --out "${MKC_GEN_NAIVE_CUH}" --dump-ir "${MKC_GEN_DIR}/mkc_naive.ir"
+        DEPENDS mkc
+        COMMENT "Generating CUDA naive matmul kernel with mkc"
+    )
+    add_custom_target(mkc_gen_kernels DEPENDS "${MKC_GEN_NAIVE_CUH}")
+
+    # Benchmark & validation harness (CPU ref + cuBLAS + hand-written + generated)
+    add_executable(mkc_bench bench/harness.cu)
+    add_dependencies(mkc_bench mkc_gen_kernels)
+    target_include_directories(mkc_bench PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${MKC_GEN_DIR}
+    )
+    target_link_libraries(mkc_bench PRIVATE CUDA::cublas)
+endif()
+
+# ---------------------------------------------------------------------------
+# Unit tests (CPU-only, GoogleTest via FetchContent)
+# ---------------------------------------------------------------------------
+if(MKC_BUILD_TESTS)
+    include(CTest)
+    enable_testing()
+
+    include(FetchContent)
+    FetchContent_Declare(
+        googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG        v1.14.0
+    )
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+
+    include(GoogleTest)
+
+    function(mkc_add_test target_name source_file)
+        add_executable(${target_name} ${source_file})
+        target_link_libraries(${target_name} PRIVATE mkc_compiler GTest::gtest_main mkc_warnings)
+        target_include_directories(${target_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        gtest_discover_tests(${target_name})
+    endfunction()
+
+    mkc_add_test(test_smoke tests/test_smoke.cpp)
+    mkc_add_test(test_ir_basic tests/test_ir_basic.cpp)
+    mkc_add_test(test_ir_printer_verifier tests/test_ir_printer_verifier.cpp)
+    mkc_add_test(test_cuda_codegen_naive tests/test_cuda_codegen_naive.cpp)
+    mkc_add_test(test_cpu_ref tests/test_cpu_ref.cpp)
+endif()
