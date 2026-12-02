@@ -37,7 +37,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-013` | Inner-loop unrolling pass | M2 | Core | P1 | ✅ Done | `MKC-012` |
 | `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ✅ Done | `MKC-006`, `MKC-013` |
 | `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ✅ Done | `MKC-013` |
-| `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ⬜ Planned | `MKC-008` |
+| `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ✅ Done | `MKC-008` |
 | `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ⬜ Planned | `MKC-014`, `MKC-015`, `MKC-016` |
 | `MKC-018` | Text mini-language frontend (matmul + schedule parser) | M3 | Full | P2 | ⬜ Planned | `MKC-016` |
 | `MKC-019` | Full autotuned sweep (`N=512–8192`) & 4-way comparison plots | M4 | Full | P2 | ⬜ Planned | `MKC-017` |
@@ -176,8 +176,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/vectorize.hpp`](../compiler/passes/vectorize.hpp), [`compiler/passes/vectorize.cpp`](../compiler/passes/vectorize.cpp), [`compiler/ir/ir.hpp`](../compiler/ir/ir.hpp), [`compiler/backend/cuda_codegen.cpp`](../compiler/backend/cuda_codegen.cpp), [`tests/test_pass_vectorize.cpp`](../tests/test_pass_vectorize.cpp), [`tests/golden/06_vectorize.ir`](../tests/golden/06_vectorize.ir).
 
 ### `MKC-016` — C++ Builder-API Frontend
-- **Tier / Pri:** Full / P2 · **PRD:** `FR-14`, §8.1 · **Depends on:** `MKC-008`
+- **Status:** ✅ Done · **Tier / Pri:** Full / P2 · **PRD:** `FR-14`, §8.1 · **Depends on:** `MKC-008`
 - **Goal:** Expose `Buffer`, `matmul(A, B)`, and `compile(C, schedule)` with shape validation.
+- **Files:** [`compiler/frontend/builder.hpp`](../compiler/frontend/builder.hpp), [`compiler/frontend/builder.cpp`](../compiler/frontend/builder.cpp), [`tests/test_frontend_builder.cpp`](../tests/test_frontend_builder.cpp).
 
 ### `MKC-017` — Schedule Autotuner & Per-Size Cache
 - **Tier / Pri:** Full / P2 · **PRD:** `FR-15`, §3, §4.3, §9 · **Depends on:** `MKC-014`, `MKC-015`, `MKC-016`
