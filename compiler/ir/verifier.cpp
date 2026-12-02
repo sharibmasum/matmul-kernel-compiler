@@ -40,9 +40,27 @@ void verify_expr(const ExprPtr& expr, VerifyContext& ctx) {
     if (const auto* bin = std::get_if<BinaryOp>(&expr->node)) {
         verify_expr(bin->lhs, ctx);
         verify_expr(bin->rhs, ctx);
+        if (bin->lhs) {
+            if (const auto* l = std::get_if<Load>(&bin->lhs->node)) {
+                if (l->vector_width != 1) {
+                    ctx.error("vectorized load not supported inside binary expression");
+                }
+            }
+        }
+        if (bin->rhs) {
+            if (const auto* r = std::get_if<Load>(&bin->rhs->node)) {
+                if (r->vector_width != 1) {
+                    ctx.error("vectorized load not supported inside binary expression");
+                }
+            }
+        }
         return;
     }
     if (const auto* ld = std::get_if<Load>(&expr->node)) {
+        if (ld->vector_width != 1 && ld->vector_width != 4) {
+            ctx.error("invalid load vector_width on buffer '" + ld->buffer +
+                      "': expected 1 or 4, got " + std::to_string(ld->vector_width));
+        }
         auto it = ctx.buffers.find(ld->buffer);
         if (it == ctx.buffers.end()) {
             ctx.error("load from undeclared buffer '" + ld->buffer + "'");
@@ -157,11 +175,37 @@ void verify_stmt(const StmtPtr& stmt, VerifyContext& ctx) {
     }
 
     if (const auto* st = std::get_if<Store>(&stmt->node)) {
+        if (st->vector_width != 1 && st->vector_width != 4) {
+            ctx.error("invalid store vector_width on buffer '" + st->buffer +
+                      "': expected 1 or 4, got " + std::to_string(st->vector_width));
+        }
+        if (st->vector_width > 1) {
+            const auto* rhs_ld = st->value ? std::get_if<Load>(&st->value->node) : nullptr;
+            if (!rhs_ld || rhs_ld->vector_width != st->vector_width) {
+                ctx.error("vectorized store to '" + st->buffer +
+                          "' requires a matching vectorized load RHS");
+            }
+        } else if (st->value) {
+            if (const auto* rhs_ld = std::get_if<Load>(&st->value->node)) {
+                if (rhs_ld->vector_width != 1) {
+                    ctx.error("scalar store to '" + st->buffer +
+                              "' cannot accept a vectorized load RHS");
+                }
+            }
+        }
         verify_write(st->buffer, st->indices, st->value, "store", ctx);
         return;
     }
 
     if (const auto* acc = std::get_if<Accumulate>(&stmt->node)) {
+        if (acc->value) {
+            if (const auto* rhs_ld = std::get_if<Load>(&acc->value->node)) {
+                if (rhs_ld->vector_width != 1) {
+                    ctx.error("accumulate to '" + acc->buffer +
+                              "' does not support vectorized load RHS");
+                }
+            }
+        }
         verify_write(acc->buffer, acc->indices, acc->value, "accumulate", ctx);
         return;
     }

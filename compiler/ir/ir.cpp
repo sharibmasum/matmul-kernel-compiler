@@ -102,8 +102,8 @@ ExprPtr make_mod(ExprPtr lhs, ExprPtr rhs) {
     return make_binop(BinOp::Mod, std::move(lhs), std::move(rhs));
 }
 
-ExprPtr make_load(std::string buffer, std::vector<ExprPtr> indices) {
-    return std::make_shared<Expr>(Load{std::move(buffer), std::move(indices)});
+ExprPtr make_load(std::string buffer, std::vector<ExprPtr> indices, int vector_width) {
+    return std::make_shared<Expr>(Load{std::move(buffer), std::move(indices), vector_width});
 }
 
 // ---------------------------------------------------------------------------
@@ -131,8 +131,12 @@ StmtPtr make_for(std::string var,
     });
 }
 
-StmtPtr make_store(std::string buffer, std::vector<ExprPtr> indices, ExprPtr value) {
-    return std::make_shared<Stmt>(Store{std::move(buffer), std::move(indices), std::move(value)});
+StmtPtr make_store(std::string buffer,
+                   std::vector<ExprPtr> indices,
+                   ExprPtr value,
+                   int vector_width) {
+    return std::make_shared<Stmt>(
+        Store{std::move(buffer), std::move(indices), std::move(value), vector_width});
 }
 
 StmtPtr make_accumulate(std::string buffer, std::vector<ExprPtr> indices, ExprPtr value) {

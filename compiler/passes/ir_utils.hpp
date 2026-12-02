@@ -36,7 +36,7 @@ inline ir::ExprPtr clone_and_substitute_expr(const ir::ExprPtr& expr,
         for (const auto& idx : ld->indices) {
             new_indices.push_back(clone_and_substitute_expr(idx, subs));
         }
-        return ir::make_load(ld->buffer, std::move(new_indices));
+        return ir::make_load(ld->buffer, std::move(new_indices), ld->vector_width);
     }
     return nullptr;
 }
@@ -70,7 +70,7 @@ inline ir::StmtPtr clone_and_substitute_stmt(const ir::StmtPtr& stmt,
             new_indices.push_back(clone_and_substitute_expr(idx, subs));
         }
         return ir::make_store(st->buffer, std::move(new_indices),
-                              clone_and_substitute_expr(st->value, subs));
+                              clone_and_substitute_expr(st->value, subs), st->vector_width);
     }
     if (const auto* acc = std::get_if<ir::Accumulate>(&stmt->node)) {
         std::vector<ir::ExprPtr> new_indices;

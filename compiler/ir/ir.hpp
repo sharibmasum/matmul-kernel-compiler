@@ -76,6 +76,7 @@ struct BinaryOp {
 struct Load {
     std::string buffer;
     std::vector<ExprPtr> indices;
+    int vector_width = 1;
 };
 
 struct Expr {
@@ -95,7 +96,7 @@ ExprPtr make_sub(ExprPtr lhs, ExprPtr rhs);
 ExprPtr make_mul(ExprPtr lhs, ExprPtr rhs);
 ExprPtr make_div(ExprPtr lhs, ExprPtr rhs);
 ExprPtr make_mod(ExprPtr lhs, ExprPtr rhs);
-ExprPtr make_load(std::string buffer, std::vector<ExprPtr> indices);
+ExprPtr make_load(std::string buffer, std::vector<ExprPtr> indices, int vector_width = 1);
 
 // ---------------------------------------------------------------------------
 // Buffers
@@ -130,6 +131,7 @@ struct Store {
     std::string buffer;
     std::vector<ExprPtr> indices;
     ExprPtr value;
+    int vector_width = 1;
 };
 
 struct Accumulate {
@@ -164,7 +166,10 @@ StmtPtr make_for(std::string var,
                  ExprPtr step = nullptr,
                  ThreadBinding binding = ThreadBinding::None,
                  int unroll_factor = 1);
-StmtPtr make_store(std::string buffer, std::vector<ExprPtr> indices, ExprPtr value);
+StmtPtr make_store(std::string buffer,
+                   std::vector<ExprPtr> indices,
+                   ExprPtr value,
+                   int vector_width = 1);
 StmtPtr make_accumulate(std::string buffer, std::vector<ExprPtr> indices, ExprPtr value);
 StmtPtr make_alloc(Buffer buffer, std::optional<float> init_value = std::nullopt);
 StmtPtr make_sync();
