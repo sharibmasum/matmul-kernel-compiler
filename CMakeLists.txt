@@ -30,6 +30,7 @@ set(MKC_SOURCES
     compiler/passes/reg_blocking.cpp
     compiler/passes/unrolling.cpp
     compiler/passes/vectorize.cpp
+    compiler/passes/fusion.cpp
     compiler/frontend/builder.cpp
     compiler/frontend/parser.cpp
     compiler/autotune/cache.cpp
@@ -191,6 +192,7 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_pass_reg_blocking tests/test_pass_reg_blocking.cpp)
     mkc_add_test(test_pass_unrolling tests/test_pass_unrolling.cpp)
     mkc_add_test(test_pass_vectorize tests/test_pass_vectorize.cpp)
+    mkc_add_test(test_pass_fusion tests/test_pass_fusion.cpp)
     mkc_add_test(test_frontend_builder tests/test_frontend_builder.cpp)
     mkc_add_test(test_frontend_parser tests/test_frontend_parser.cpp)
     mkc_add_test(test_autotuner tests/test_autotuner.cpp)

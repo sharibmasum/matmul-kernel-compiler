@@ -31,6 +31,7 @@ enum class BinOp {
     Mul,
     Div,
     Mod,
+    Max,
 };
 
 enum class ThreadBinding {
@@ -96,6 +97,7 @@ ExprPtr make_sub(ExprPtr lhs, ExprPtr rhs);
 ExprPtr make_mul(ExprPtr lhs, ExprPtr rhs);
 ExprPtr make_div(ExprPtr lhs, ExprPtr rhs);
 ExprPtr make_mod(ExprPtr lhs, ExprPtr rhs);
+ExprPtr make_max(ExprPtr lhs, ExprPtr rhs);
 ExprPtr make_load(std::string buffer, std::vector<ExprPtr> indices, int vector_width = 1);
 
 // ---------------------------------------------------------------------------

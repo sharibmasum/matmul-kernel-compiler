@@ -38,6 +38,8 @@ const char* to_string(BinOp op) {
             return "/";
         case BinOp::Mod:
             return "%";
+        case BinOp::Max:
+            return "max";
     }
     return "?";
 }
@@ -100,6 +102,10 @@ ExprPtr make_div(ExprPtr lhs, ExprPtr rhs) {
 
 ExprPtr make_mod(ExprPtr lhs, ExprPtr rhs) {
     return make_binop(BinOp::Mod, std::move(lhs), std::move(rhs));
+}
+
+ExprPtr make_max(ExprPtr lhs, ExprPtr rhs) {
+    return make_binop(BinOp::Max, std::move(lhs), std::move(rhs));
 }
 
 ExprPtr make_load(std::string buffer, std::vector<ExprPtr> indices, int vector_width) {

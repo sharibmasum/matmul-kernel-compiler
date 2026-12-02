@@ -30,6 +30,36 @@ inline void cpu_matmul_ref(int M, int N, int K, const float* A, const float* B, 
     }
 }
 
+// Row-major CPU reference GEMM with optional fused bias-add (broadcast along rows) and ReLU:
+//   C[i, j] = max(A[i, :] * B[:, j] + (bias ? bias[j] : 0), 0)
+inline void cpu_matmul_epilogue_ref(int M,
+                                    int N,
+                                    int K,
+                                    const float* A,
+                                    const float* B,
+                                    const float* bias,
+                                    bool apply_relu,
+                                    float* C) {
+    for (int i = 0; i < M; ++i) {
+        const float* a_row = A + static_cast<size_t>(i) * K;
+        float* c_row = C + static_cast<size_t>(i) * N;
+        for (int j = 0; j < N; ++j) {
+            double acc = 0.0;
+            for (int k = 0; k < K; ++k) {
+                acc += static_cast<double>(a_row[k]) *
+                       static_cast<double>(B[static_cast<size_t>(k) * N + j]);
+            }
+            if (bias != nullptr) {
+                acc += static_cast<double>(bias[j]);
+            }
+            if (apply_relu && acc < 0.0) {
+                acc = 0.0;
+            }
+            c_row[j] = static_cast<float>(acc);
+        }
+    }
+}
+
 // Validate `got` against `ref` using the locked NFR-01 tolerance:
 //   |got[i] - ref[i]| <= 1e-3 * max(1.0, |ref[i]|)
 inline ValidationResult validate_outputs(const float* got,
