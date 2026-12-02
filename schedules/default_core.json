@@ -1,0 +1,9 @@
+{
+  "tile_m": 128,
+  "tile_n": 128,
+  "tile_k": 8,
+  "thread_m": 8,
+  "thread_n": 8,
+  "unroll_k": 8,
+  "vector_width": 1
+}

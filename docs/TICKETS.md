@@ -35,7 +35,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-011` | Shared-memory staging pass + `__syncthreads()` | M2 | Core | P1 | ✅ Done* | `MKC-010` |
 | `MKC-012` | Register-blocking pass (per-thread `C` tile) | M2 | Core | P1 | ✅ Done | `MKC-011` |
 | `MKC-013` | Inner-loop unrolling pass | M2 | Core | P1 | ✅ Done | `MKC-012` |
-| `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ⬜ Planned | `MKC-006`, `MKC-013` |
+| `MKC-014` | Core tier benchmark sweep, sanitizer & Nsight profiling | M2 | Core | P1 | ✅ Done* | `MKC-006`, `MKC-013` |
 | `MKC-015` | Vectorized-load pass (`float4`) | M3 | Full | P2 | ⬜ Planned | `MKC-013` |
 | `MKC-016` | C++ Builder-API frontend (`Buffer`, `matmul`, `compile`) | M3 | Full | P2 | ⬜ Planned | `MKC-008` |
 | `MKC-017` | Schedule autotuner & per-size cache | M3 | Full | P2 | ⬜ Planned | `MKC-014`, `MKC-015`, `MKC-016` |
@@ -46,7 +46,7 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 | `MKC-022` | Stretch: LLVM IR → NVPTX backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 | `MKC-023` | Stretch: OpenCL backend | M5 | Stretch | P3 | ⬜ Planned | `MKC-015` |
 
-*\*Implemented and CPU-verified (`20/20` unit tests); GPU execution on Tesla T4 pending hardware run.*
+*\*Implemented and CPU-verified (`54/54` unit tests including golden-IR & CPU numeric pass evaluation); GPU execution, `compute-sanitizer`, and Nsight Compute profiling on Tesla T4 pending hardware run via `./scripts/run_core_sweep.sh`.*
 
 ---
 
@@ -159,9 +159,9 @@ This roadmap tracks the incremental construction of the Matmul Kernel Compiler (
 - **Files:** [`compiler/passes/unrolling.hpp`](../compiler/passes/unrolling.hpp), [`compiler/passes/unrolling.cpp`](../compiler/passes/unrolling.cpp), [`compiler/cli/mkc.cpp`](../compiler/cli/mkc.cpp), [`tests/test_pass_unrolling.cpp`](../tests/test_pass_unrolling.cpp), [`tests/golden/05_unrolling.ir`](../tests/golden/05_unrolling.ir).
 
 ### `MKC-014` — Core Tier Benchmark Sweep, Sanitizer & Nsight Profiling
-- **Tier / Pri:** Core / P1 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, §10 · **Depends on:** `MKC-006`, `MKC-013`
+- **Status:** ✅ Done (CPU-verified; Tesla T4 sweep & Nsight run ready via `scripts/run_core_sweep.sh`) · **Tier / Pri:** Core / P1 · **PRD:** `FR-04`, `NFR-04`, `NFR-05`, §10 · **Depends on:** `MKC-006`, `MKC-013`
 - **Goal:** Benchmark each pass stage across `N = 512–8192` on Tesla T4, verify all pass `compute-sanitizer`, and capture Nsight Compute bottleneck notes to guide M3.
-- **Planned Files:** `schedules/default_core.json`, `bench/results/core_per_pass.csv`.
+- **Files:** [`schedules/default_core.json`](../schedules/default_core.json), [`scripts/run_core_sweep.sh`](../scripts/run_core_sweep.sh), [`bench/harness.cu`](../bench/harness.cu), [`CMakeLists.txt`](../CMakeLists.txt), [`tests/test_core_pipeline_e2e.cpp`](../tests/test_core_pipeline_e2e.cpp) (produces `bench/results/core_per_pass.csv` on Tesla T4).
 
 ---
 

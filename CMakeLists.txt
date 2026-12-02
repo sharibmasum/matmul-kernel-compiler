@@ -63,9 +63,15 @@ if(ENABLE_CUDA)
     target_include_directories(sgemm_legacy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(sgemm_legacy PRIVATE CUDA::cublas)
 
-    # Generated naive kernel header produced by mkc CLI at build time
+    # Generated naive and Core pass-stage kernel headers produced by mkc CLI at build time
     set(MKC_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    set(MKC_CORE_SCHED "${CMAKE_CURRENT_SOURCE_DIR}/schedules/default_core.json")
     set(MKC_GEN_NAIVE_CUH "${MKC_GEN_DIR}/mkc_naive.cuh")
+    set(MKC_GEN_THREAD_MAP_CUH "${MKC_GEN_DIR}/mkc_core_thread_mapped.cuh")
+    set(MKC_GEN_SMEM_CUH "${MKC_GEN_DIR}/mkc_core_smem.cuh")
+    set(MKC_GEN_REG_CUH "${MKC_GEN_DIR}/mkc_core_reg_blocked.cuh")
+    set(MKC_GEN_UNROLL_CUH "${MKC_GEN_DIR}/mkc_core_unrolled.cuh")
+
     add_custom_command(
         OUTPUT "${MKC_GEN_NAIVE_CUH}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${MKC_GEN_DIR}"
@@ -73,7 +79,41 @@ if(ENABLE_CUDA)
         DEPENDS mkc
         COMMENT "Generating CUDA naive matmul kernel with mkc"
     )
-    add_custom_target(mkc_gen_kernels DEPENDS "${MKC_GEN_NAIVE_CUH}")
+    add_custom_command(
+        OUTPUT "${MKC_GEN_THREAD_MAP_CUH}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${MKC_GEN_DIR}"
+        COMMAND mkc compile --schedule "${MKC_CORE_SCHED}" --name matmul_core_thread_mapped --stop-after thread_mapping --out "${MKC_GEN_THREAD_MAP_CUH}"
+        DEPENDS mkc "${MKC_CORE_SCHED}"
+        COMMENT "Generating CUDA thread-mapped kernel with mkc"
+    )
+    add_custom_command(
+        OUTPUT "${MKC_GEN_SMEM_CUH}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${MKC_GEN_DIR}"
+        COMMAND mkc compile --schedule "${MKC_CORE_SCHED}" --name matmul_core_smem --stop-after smem_staging --out "${MKC_GEN_SMEM_CUH}"
+        DEPENDS mkc "${MKC_CORE_SCHED}"
+        COMMENT "Generating CUDA smem-staged kernel with mkc"
+    )
+    add_custom_command(
+        OUTPUT "${MKC_GEN_REG_CUH}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${MKC_GEN_DIR}"
+        COMMAND mkc compile --schedule "${MKC_CORE_SCHED}" --name matmul_core_reg_blocked --stop-after reg_blocking --out "${MKC_GEN_REG_CUH}"
+        DEPENDS mkc "${MKC_CORE_SCHED}"
+        COMMENT "Generating CUDA register-blocked kernel with mkc"
+    )
+    add_custom_command(
+        OUTPUT "${MKC_GEN_UNROLL_CUH}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${MKC_GEN_DIR}"
+        COMMAND mkc compile --schedule "${MKC_CORE_SCHED}" --name matmul_core_unrolled --stop-after unrolling --dump-dir "${MKC_GEN_DIR}/ir_dumps" --out "${MKC_GEN_UNROLL_CUH}"
+        DEPENDS mkc "${MKC_CORE_SCHED}"
+        COMMENT "Generating CUDA unrolled Core kernel and numbered IR dumps with mkc"
+    )
+    add_custom_target(mkc_gen_kernels DEPENDS
+        "${MKC_GEN_NAIVE_CUH}"
+        "${MKC_GEN_THREAD_MAP_CUH}"
+        "${MKC_GEN_SMEM_CUH}"
+        "${MKC_GEN_REG_CUH}"
+        "${MKC_GEN_UNROLL_CUH}"
+    )
 
     # Benchmark & validation harness (CPU ref + cuBLAS + hand-written + generated)
     add_executable(mkc_bench bench/harness.cu)
@@ -125,4 +165,5 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_pass_smem_staging tests/test_pass_smem_staging.cpp)
     mkc_add_test(test_pass_reg_blocking tests/test_pass_reg_blocking.cpp)
     mkc_add_test(test_pass_unrolling tests/test_pass_unrolling.cpp)
+    mkc_add_test(test_core_pipeline_e2e tests/test_core_pipeline_e2e.cpp)
 endif()
