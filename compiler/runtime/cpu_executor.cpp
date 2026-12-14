@@ -53,7 +53,7 @@ ExecutionResult CpuSimExecutor::execute(const ExecutionRequest& req) {
     }
     res.compiled_ok = true;
 
-    const bool use_bias = (req.epilogue == passes::EpilogueKind::Bias ||
+    const bool use_bias = (req.epilogue == passes::EpilogueKind::BiasAdd ||
                            req.epilogue == passes::EpilogueKind::BiasRelu ||
                            req.kernel->find_io_buffer("bias") != nullptr);
     const bool use_relu = (req.epilogue == passes::EpilogueKind::Relu ||
@@ -109,7 +109,7 @@ ExecutionResult CpuSimExecutor::execute(const ExecutionRequest& req) {
         if (!val.ok) {
             res.error = "Numerical validation failed (max_abs_error=" +
                         std::to_string(val.max_abs_error) + ", mismatch at index " +
-                        std::to_string(val.first_mismatch_idx) + ")";
+                        std::to_string(val.first_bad_index) + ")";
         }
     } else {
         res.verified_ok = true;
