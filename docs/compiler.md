@@ -265,7 +265,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 *Full CSV:* [`bench/results/full_autotuned.csv`](../bench/results/full_autotuned.csv) · *Core CSV:* [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv) · *Toolchain:* `nvcc 13.0.88`, GCC `13.3.0`, `sm_75`.
 
 ### Verification Summary
-- **CPU-only unit tests:** `71/71` passing (verified on Tesla T4 Linux host plus Ubuntu & macOS CI).
+- **CPU-only unit tests:** `80/80` passing (verified on Tesla T4 Linux host plus Ubuntu & macOS CI).
 - **`compute-sanitizer --tool memcheck`:** `0 errors` across all 7 compiler-generated kernels (including `float4`).
 - **`compute-sanitizer --tool racecheck`:** `0 hazards` (`0 errors`, `0 warnings`).
 - **Numerical accuracy:** `100% PASS` against FP64 `cpu_matmul_ref` and `cublasSgemm` across `N = 512..8192`.
