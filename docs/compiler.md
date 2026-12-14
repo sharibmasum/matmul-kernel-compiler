@@ -214,7 +214,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 8. CUDA C Backend
+## 8. Codegen Backends (CUDA C, LLVM NVPTX, OpenCL C)
 
 *Entry points:* `compiler/backend/cuda_codegen.hpp`, `compiler/backend/cuda_codegen.cpp`, `compiler/cli/mkc.cpp`.
 
