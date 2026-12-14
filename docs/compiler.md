@@ -15,8 +15,10 @@ flowchart LR
     IR --> LEG
     LEG --> PM["PassManager (7 AST Passes)<br/>tiling → thread_mapping → smem_staging<br/>→ reg_blocking → unrolling → vectorize → fusion"]
     PM -. "verify_ir() + dump_ir()" .-> CPU["Golden-IR Diffs &<br/>CPU IR Interpreter (80 tests)"]
-    PM --> BE["CUDA C Backend<br/>emit_cuda() → .cuh + launch wrapper"]
-    BE --> GPU["nvcc + compute-sanitizer<br/>+ cuBLAS Benchmark Harness (CSV)"]
+    PM --> B1["CUDA C Backend<br/>emit_cuda() → .cuh + launch wrapper"]
+    PM --> B2["LLVM IR → NVPTX Backend<br/>emit_llvm_nvptx() → .ll"]
+    PM --> B3["OpenCL C Backend<br/>emit_opencl() → .cl"]
+    B1 --> GPU["nvcc + compute-sanitizer<br/>+ cuBLAS Benchmark Harness (CSV)"]
 ```
 
 ---
