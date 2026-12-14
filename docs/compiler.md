@@ -2,7 +2,7 @@
 
 **Related Docs:** [README](../README.md) · [Product Requirements Document](PRD.md) · [Engineering Roadmap & Tickets](TICKETS.md)
 
-This document is the living technical reference for the Matmul Kernel Compiler (`mkc`), covering the architecture, locked design decisions, IR specification, optimization passes, CUDA backend, and build/test workflows.
+This document is the living technical reference for the Matmul Kernel Compiler (`mkc`), covering the architecture, locked design decisions, IR specification, optimization passes, frontends, autotuner, codegen backends (CUDA C, LLVM NVPTX, OpenCL C), and build/test workflows.
 
 ---
 
@@ -10,13 +10,15 @@ This document is the living technical reference for the Matmul Kernel Compiler (
 
 ```mermaid
 flowchart LR
-    A["Algorithm / Naive Builder<br/>build_naive_matmul_ir()"] --> IR["Loop-Nest IR<br/>(KernelIR AST)"]
-    S["Schedule JSON<br/>(tile, thread, unroll)"] --> LEG["Schedule Legality Gate<br/>(divisibility, sm_75 limits)"]
+    A["Frontends<br/>Naive / C++ Builder / .mkc DSL"] --> IR["Loop-Nest IR<br/>(KernelIR AST)"]
+    S["Schedule JSON /<br/>Autotuner + Cache"] --> LEG["Schedule Legality Gate<br/>(divisibility, sm_75 limits)"]
     IR --> LEG
-    LEG --> PM["PassManager (5 Core Passes)<br/>tiling → thread_mapping → smem_staging<br/>→ reg_blocking → unrolling"]
-    PM -. "verify_ir() + dump_ir()" .-> CPU["Golden-IR Diffs &<br/>CPU IR Interpreter (54 tests)"]
-    PM --> BE["CUDA C Backend<br/>emit_cuda() → .cuh + launch wrapper"]
-    BE --> GPU["nvcc + compute-sanitizer<br/>+ cuBLAS Benchmark Harness (CSV)"]
+    LEG --> PM["PassManager (7 AST Passes)<br/>tiling → thread_mapping → smem_staging<br/>→ reg_blocking → unrolling → vectorize → fusion"]
+    PM -. "verify_ir() + dump_ir()" .-> CPU["Golden-IR Diffs &<br/>CPU IR Interpreter (80 tests)"]
+    PM --> B1["CUDA C Backend<br/>emit_cuda() → .cuh + launch wrapper"]
+    PM --> B2["LLVM IR → NVPTX Backend<br/>emit_llvm_nvptx() → .ll"]
+    PM --> B3["OpenCL C Backend<br/>emit_opencl() → .cl"]
+    B1 --> GPU["nvcc + compute-sanitizer<br/>+ cuBLAS Benchmark Harness (CSV)"]
 ```
 
 ---
