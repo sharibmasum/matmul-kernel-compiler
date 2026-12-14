@@ -216,7 +216,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 8. CUDA C Backend
+## 8. Codegen Backends (CUDA C, LLVM NVPTX, OpenCL C)
 
 *Entry points:* `compiler/backend/cuda_codegen.hpp`, `compiler/backend/cuda_codegen.cpp`, `compiler/cli/mkc.cpp`.
 
@@ -248,7 +248,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 7. Validation & Benchmark Harness
+## 9. Validation & Benchmark Harness
 
 *Entry points:* `bench/cpu_ref.hpp`, `bench/harness.cu`, `src/common.cuh`.
 
@@ -262,7 +262,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 9. Recorded Full-Tier GPU Results (Tesla T4, CUDA 13.0)
+## 10. Recorded Full-Tier GPU Results (Tesla T4, CUDA 13.0)
 
 *Full CSV:* [`bench/results/full_autotuned.csv`](../bench/results/full_autotuned.csv) · *Core CSV:* [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv) · *Toolchain:* `nvcc 13.0.88`, GCC `13.3.0`, `sm_75`.
 
