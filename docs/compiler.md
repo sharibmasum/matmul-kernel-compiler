@@ -82,7 +82,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ### 4.1 Core Data Structures (`namespace mkc::ir`)
 - **`Buffer`**: `name`, `dtype` (`FP32`, `FP32x4`), `shape` (`std::vector<ExprPtr>`), `scope` (`Global`, `Shared`, `Register`), `is_const`.
-- **`Expr`** (variant): `IntLit`, `FloatLit`, `Var`, `BinaryOp` (`+`, `-`, `*`, `/`, `%`), `Load(buffer, indices)`.
+- **`Expr`** (variant): `IntLit`, `FloatLit`, `Var`, `BinaryOp` (`+`, `-`, `*`, `/`, `%`, `Max`), `Load(buffer, indices)`.
 - **`Stmt`** (variant):
   - `ForLoop(var, start, end, step, binding, unroll_factor, body)` — `binding` is one of `None`, `BlockX/Y/Z`, `ThreadX/Y/Z`.
   - `Store(buffer, indices, value)` — `buf[...] = val`.
@@ -225,7 +225,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
   2. `inline void launch_<name>(..., cudaStream_t stream = 0)`
 - **Unbound naive lowering:** When no thread bindings or `LaunchConfig` are present on a 2+ level loop nest (`i -> j -> ...`), outer `i` (row) is mapped to `blockIdx.y * blockDim.y + threadIdx.y` and `j` (col) to `blockIdx.x * blockDim.x + threadIdx.x` (default `dim3(16, 16, 1)`) with bounds guards (`i < M && j < N`). The output element is zero-initialized before the reduction loop so repeated benchmark launches are idempotent.
 - **Bound/staged IR lowering:** Already supports `ThreadBinding` (`blockIdx`/`threadIdx`), `__shared__` and register array `AllocBuffer`, `#pragma unroll <N>`, and `__syncthreads()`, ready for M2 passes.
-- **CLI (`mkc`):** `mkc emit-naive [--name <name>] [--M <m>] [--N <n>] [--K <k>] [--target <cuda|llvm-nvptx>] [--out <file>] [--dump-ir <file.ir>]`.
+- **CLI (`mkc`):** `mkc emit-naive [--name <name>] [--M <m>] [--N <n>] [--K <k>] [--target <cuda|llvm-nvptx|opencl>] [--out <file>] [--dump-ir <file.ir>]`.
 
 ### 8.1 LLVM IR → NVPTX Backend (`MKC-022`)
 *Entry points:* `compiler/backend/llvm_nvptx_codegen.hpp`, `compiler/backend/llvm_nvptx_codegen.cpp`, `tests/test_llvm_nvptx_codegen.cpp`.
