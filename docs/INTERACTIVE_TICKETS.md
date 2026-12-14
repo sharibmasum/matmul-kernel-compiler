@@ -21,10 +21,10 @@ This roadmap tracks Milestones **M6–M9 (`MKC-024` through `MKC-035`)**, extend
 
 | Ticket | Title | Milestone | Tier | Pri | Status | Depends On |
 | :--- | :--- | :---: | :--- | :---: | :---: | :--- |
-| `MKC-024` | Unified `DeviceExecutor` interface, registry & promoted CPU IR interpreter | M6 | Runtime | P0 | ⬜ Todo | `MKC-023` |
-| `MKC-025` | `CpuSimExecutor` with FP64 reference validation & large-size guardrail | M6 | Runtime | P0 | ⬜ Todo | `MKC-024` |
-| `MKC-026` | `OpenClExecutor` for in-process Apple Silicon / desktop GPU JIT & timing | M6 | Runtime | P0 | ⬜ Todo | `MKC-024` |
-| `MKC-027` | `CompilerSession` state engine (pass snapshots, unified IR diff, run history) | M6 | Runtime | P0 | ⬜ Todo | `MKC-025` |
+| `MKC-024` | Unified `DeviceExecutor` interface, registry & promoted CPU IR interpreter | M6 | Runtime | P0 | ✅ Done | `MKC-023` |
+| `MKC-025` | `CpuSimExecutor` with FP64 reference validation & large-size guardrail | M6 | Runtime | P0 | ✅ Done | `MKC-024` |
+| `MKC-026` | `OpenClExecutor` for in-process Apple Silicon / desktop GPU JIT & timing | M6 | Runtime | P0 | ✅ Done | `MKC-024` |
+| `MKC-027` | `CompilerSession` state engine (pass snapshots, unified IR diff, run history) | M6 | Runtime | P0 | ✅ Done | `MKC-025` |
 | `MKC-028` | `mkc repl` interactive CLI shell (session, inspection & scripted mode) | M7 | REPL | P1 | ⬜ Todo | `MKC-027` |
 | `MKC-029` | Live `run`, `bench`, baseline delta tracking & artifact `save` in REPL | M7 | REPL | P1 | ⬜ Todo | `MKC-026`, `MKC-028` |
 | `MKC-030` | Hardware-in-the-loop `autotune --live` via `DeviceScheduleEvaluator` | M7 | REPL | P1 | ⬜ Todo | `MKC-029` |
@@ -39,45 +39,45 @@ This roadmap tracks Milestones **M6–M9 (`MKC-024` through `MKC-035`)**, extend
 ## Milestone M6 — Unified Runtime & Session Foundation (P0)
 
 ### `MKC-024` — Unified `DeviceExecutor` Interface, Registry & Promoted CPU IR Interpreter
-- **Status:** ⬜ Todo · **Tier / Pri:** Runtime / P0 · **PRD:** `IFR-01`, `INFR-02`, `INFR-07`
+- **Status:** ✅ Done · **Tier / Pri:** Runtime / P0 · **PRD:** `IFR-01`, `INFR-02`, `INFR-07`
 - **Goal:** Establish `compiler/runtime/` with the `DeviceExecutor` interface (`DeviceInfo`, `ExecutionRequest`, `ExecutionResult`), an auto-detecting `ExecutorRegistry`, and promote `eval_gemm_ir()` out of `tests/test_utils.hpp` into `compiler/runtime/` so both tests and interactive tools share one interpreter.
 - **Files:** `compiler/runtime/executor.hpp`, `compiler/runtime/executor.cpp`, `compiler/runtime/ir_interpreter.hpp`, `compiler/runtime/ir_interpreter.cpp`, `tests/test_utils.hpp` (thin wrapper/re-export), `CMakeLists.txt`.
 - **Acceptance Criteria:**
-  - [ ] `mkc_runtime` CMake library compiles cleanly with `-DENABLE_CUDA=OFF -DENABLE_OPENCL=OFF`.
-  - [ ] `ExecutorRegistry::discover()` always registers `cpu-sim` and conditionally registers GPU executors when enabled and present.
-  - [ ] All 80 existing GoogleTest cases pass unchanged after promoting `eval_gemm_ir()`.
+  - [x] `mkc_runtime` CMake library compiles cleanly with `-DENABLE_CUDA=OFF -DENABLE_OPENCL=OFF`.
+  - [x] `ExecutorRegistry::discover()` always registers `cpu-sim` and conditionally registers GPU executors when enabled and present.
+  - [x] All 80 existing GoogleTest cases pass unchanged after promoting `eval_gemm_ir()`.
 
 ### `MKC-025` — `CpuSimExecutor` with FP64 Reference Validation & Large-Size Guardrail
-- **Status:** ⬜ Todo · **Tier / Pri:** Runtime / P0 · **PRD:** `IFR-02`, `INFR-01`, `INFR-05` · **Depends on:** `MKC-024`
+- **Status:** ✅ Done · **Tier / Pri:** Runtime / P0 · **PRD:** `IFR-02`, `INFR-01`, `INFR-05` · **Depends on:** `MKC-024`
 - **Goal:** Implement `CpuSimExecutor` to execute any runnable `KernelIR` (naive, intermediate pass stages, vectorized, and fused `bias`/`relu`/`bias_relu`) on CPU, validate against `cpu_matmul_ref()`, and guard against accidental hangs on large matrix sizes.
 - **Files:** `compiler/runtime/cpu_executor.hpp`, `compiler/runtime/cpu_executor.cpp`, `tests/test_runtime_cpu_executor.cpp`.
 - **Acceptance Criteria:**
-  - [ ] Executes naive, `smem_staging`, `reg_blocking`, `unrolling`, `vectorize`, and `fusion` (`bias_relu`) IRs and reports `max_abs_error` + elapsed time.
-  - [ ] Rejects `M * N * K > 16,777,216` (`256³`) with an actionable message unless `force_large_cpu == true`.
-  - [ ] Unit tests cover PASS, FAIL (corrupted kernel), epilogue fusion, and the large-size guardrail.
+  - [x] Executes naive, `smem_staging`, `reg_blocking`, `unrolling`, `vectorize`, and `fusion` (`bias_relu`) IRs and reports `max_abs_error` + elapsed time.
+  - [x] Rejects `M * N * K > 16,777,216` (`256³`) with an actionable message unless `force_large_cpu == true`.
+  - [x] Unit tests cover PASS, FAIL (corrupted kernel), epilogue fusion, and the large-size guardrail.
 
 ### `MKC-026` — `OpenClExecutor` for In-Process Apple Silicon / Desktop GPU JIT & Timing
-- **Status:** ⬜ Todo · **Tier / Pri:** Runtime / P0 · **PRD:** `IFR-03`, `INFR-01`, `INFR-04` · **Depends on:** `MKC-024`
+- **Status:** ✅ Done (live-verified on Apple Silicon GPU) · **Tier / Pri:** Runtime / P0 · **PRD:** `IFR-03`, `INFR-01`, `INFR-04` · **Depends on:** `MKC-024`
 - **Goal:** Extract and generalize the OpenCL host runtime from `bench/opencl_runner.cpp` into `OpenClExecutor` (`-DENABLE_OPENCL=ON`), enabling in-process compilation of `emit_opencl()` output, cached FP64 reference validation, and warm-up + median kernel timing on macOS (Apple Silicon) and desktop OpenCL GPUs.
 - **Files:** `compiler/runtime/opencl_executor.hpp`, `compiler/runtime/opencl_executor.cpp`, `CMakeLists.txt`.
 - **Acceptance Criteria:**
-  - [ ] Auto-detects the default OpenCL GPU (falling back gracefully if no OpenCL platform/device exists).
-  - [ ] Compiles generated `.cl` source in-memory via `clBuildProgram`, returning compiler build logs cleanly in `ExecutionResult::error` on failure.
-  - [ ] Supports `none`, `bias`, `relu`, and `bias_relu` epilogues and validates `|got - ref| <= 1e-3 * max(1, |ref|)`.
-  - [ ] Verified live on Apple Silicon GPU with `0.000e+00` max error.
+  - [x] Auto-detects the default OpenCL GPU (falling back gracefully if no OpenCL platform/device exists).
+  - [x] Compiles generated `.cl` source in-memory via `clBuildProgram`, returning compiler build logs cleanly in `ExecutionResult::error` on failure.
+  - [x] Supports `none`, `bias`, `relu`, and `bias_relu` epilogues and validates `|got - ref| <= 1e-3 * max(1, |ref|)`.
+  - [x] Verified live on Apple Silicon GPU with `0.000e+00` max error.
 
 ### `MKC-027` — `CompilerSession` State Engine (Pass Snapshots, Unified IR Diff, Run History)
-- **Status:** ⬜ Todo · **Tier / Pri:** Runtime / P0 · **PRD:** `IFR-04`, `INFR-03`, `INFR-04` · **Depends on:** `MKC-025`
+- **Status:** ✅ Done · **Tier / Pri:** Runtime / P0 · **PRD:** `IFR-04`, `INFR-03`, `INFR-04` · **Depends on:** `MKC-025`
 - **Goal:** Build the reusable `CompilerSession` class that owns active shape `(M, N, K)`, `Schedule`, `EpilogueKind`, target backend, active `DeviceExecutor`, cached pass-by-pass IR dumps, unified line-by-line diffing between any two stages, and timestamped benchmark history.
 - **Files:** `compiler/interactive/session.hpp`, `compiler/interactive/session.cpp`, `tests/test_interactive_session.cpp`.
 - **Acceptance Criteria:**
-  - [ ] Recompiles IR + captures all numbered pass snapshots (`00_initial` .. `07_fusion`) in `< 10 ms`.
-  - [ ] Illegal schedule updates report detailed legality errors without corrupting or crashing the session.
-  - [ ] `diff_stages(stage_a, stage_b)` produces a clean unified diff (`-` / `+` lines with context).
-  - [ ] Tracks `RunRecord` history and computes `% speedup` relative to the previous valid run on the same shape/device.
+  - [x] Recompiles IR + captures all numbered pass snapshots (`00_initial` .. `07_fusion`) in `< 10 ms`.
+  - [x] Illegal schedule updates report detailed legality errors without corrupting or crashing the session.
+  - [x] `diff_stages(stage_a, stage_b)` produces a clean unified diff (`-` / `+` lines with context).
+  - [x] Tracks `RunRecord` history and computes `% speedup` relative to the previous valid run on the same shape/device.
 
-> ### Milestone M6 Gate (Runtime & Session Foundation)
-> `mkc_runtime` and `CompilerSession` build cleanly on CPU-only CI and macOS OpenCL, pass all unit tests, and execute live kernels on both `cpu-sim` and `opencl-gpu`.
+> ### Milestone M6 Gate (Runtime & Session Foundation) — Complete
+> `mkc_runtime` and `CompilerSession` build cleanly on CPU-only CI and macOS OpenCL, pass all 87 unit tests, and execute live kernels on both `cpu-sim` and `opencl-gpu`.
 
 ---
 
