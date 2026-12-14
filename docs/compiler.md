@@ -246,7 +246,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 7. Validation & Benchmark Harness
+## 9. Validation & Benchmark Harness
 
 *Entry points:* `bench/cpu_ref.hpp`, `bench/harness.cu`, `src/common.cuh`.
 
