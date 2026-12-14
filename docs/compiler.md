@@ -260,7 +260,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ---
 
-## 9. Recorded Full-Tier GPU Results (Tesla T4, CUDA 13.0)
+## 10. Recorded Full-Tier GPU Results (Tesla T4, CUDA 13.0)
 
 *Full CSV:* [`bench/results/full_autotuned.csv`](../bench/results/full_autotuned.csv) · *Core CSV:* [`bench/results/core_per_pass.csv`](../bench/results/core_per_pass.csv) · *Toolchain:* `nvcc 13.0.88`, GCC `13.3.0`, `sm_75`.
 
