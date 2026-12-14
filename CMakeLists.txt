@@ -48,10 +48,23 @@ target_include_directories(mkc_compiler PUBLIC
 target_link_libraries(mkc_compiler PUBLIC mkc_warnings)
 
 # ---------------------------------------------------------------------------
+# Unified execution runtime (CPU IR interpreter + optional GPU JIT executors)
+# ---------------------------------------------------------------------------
+set(MKC_RUNTIME_SOURCES
+    compiler/runtime/ir_interpreter.cpp
+    compiler/runtime/executor.cpp
+)
+add_library(mkc_runtime STATIC ${MKC_RUNTIME_SOURCES})
+target_include_directories(mkc_runtime PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(mkc_runtime PUBLIC mkc_compiler mkc_warnings)
+
+# ---------------------------------------------------------------------------
 # Compiler CLI (CPU-only)
 # ---------------------------------------------------------------------------
 add_executable(mkc compiler/cli/mkc.cpp)
-target_link_libraries(mkc PRIVATE mkc_compiler mkc_warnings)
+target_link_libraries(mkc PRIVATE mkc_runtime mkc_compiler mkc_warnings)
 
 # ---------------------------------------------------------------------------
 # Optional CUDA targets (requires nvcc / CUDA Toolkit)
@@ -186,7 +199,7 @@ if(MKC_BUILD_TESTS)
 
     function(mkc_add_test target_name source_file)
         add_executable(${target_name} ${source_file})
-        target_link_libraries(${target_name} PRIVATE mkc_compiler GTest::gtest_main mkc_warnings)
+        target_link_libraries(${target_name} PRIVATE mkc_runtime mkc_compiler GTest::gtest_main mkc_warnings)
         target_include_directories(${target_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         target_compile_definitions(${target_name} PRIVATE MKC_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         gtest_discover_tests(${target_name})
