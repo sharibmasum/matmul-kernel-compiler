@@ -16,7 +16,7 @@
 | **Timing Hygiene (`NFR-05`)** | Warm-up launch + **median** CUDA event latency over 5–11 runs per size |
 | **Validation Gate (`NFR-01`)** | `\|got - ref\| <= 1e-3 * max(1.0, \|ref\|)` vs. FP64 CPU ref (`64³`, `73×117×59`, `128³`) and `cublasSgemm` (`N = 512..8192`) |
 | **Sanitizer Verification** | `compute-sanitizer --tool memcheck`: **0 errors** · `--tool racecheck`: **0 hazards** across all 7 generated kernels (including `float4`) |
-| **CPU Unit Tests (`NFR-02`)** | `71/71` GoogleTest cases passing (golden-IR diffs + cooperative CPU IR interpreter) |
+| **CPU Unit Tests (`NFR-02`)** | `80/80` GoogleTest cases passing (golden-IR diffs + cooperative CPU IR interpreter) |
 
 ---
 
