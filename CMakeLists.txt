@@ -63,10 +63,22 @@ target_include_directories(mkc_runtime PUBLIC
 target_link_libraries(mkc_runtime PUBLIC mkc_compiler mkc_warnings)
 
 # ---------------------------------------------------------------------------
+# Interactive compiler session & workbench library
+# ---------------------------------------------------------------------------
+set(MKC_INTERACTIVE_SOURCES
+    compiler/interactive/session.cpp
+)
+add_library(mkc_interactive STATIC ${MKC_INTERACTIVE_SOURCES})
+target_include_directories(mkc_interactive PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(mkc_interactive PUBLIC mkc_runtime mkc_compiler mkc_warnings)
+
+# ---------------------------------------------------------------------------
 # Compiler CLI (CPU-only)
 # ---------------------------------------------------------------------------
 add_executable(mkc compiler/cli/mkc.cpp)
-target_link_libraries(mkc PRIVATE mkc_runtime mkc_compiler mkc_warnings)
+target_link_libraries(mkc PRIVATE mkc_interactive mkc_runtime mkc_compiler mkc_warnings)
 
 # ---------------------------------------------------------------------------
 # Optional CUDA targets (requires nvcc / CUDA Toolkit)
@@ -203,7 +215,7 @@ if(MKC_BUILD_TESTS)
 
     function(mkc_add_test target_name source_file)
         add_executable(${target_name} ${source_file})
-        target_link_libraries(${target_name} PRIVATE mkc_runtime mkc_compiler GTest::gtest_main mkc_warnings)
+        target_link_libraries(${target_name} PRIVATE mkc_interactive mkc_runtime mkc_compiler GTest::gtest_main mkc_warnings)
         target_include_directories(${target_name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         target_compile_definitions(${target_name} PRIVATE MKC_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         gtest_discover_tests(${target_name})
