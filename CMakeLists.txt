@@ -53,6 +53,7 @@ target_link_libraries(mkc_compiler PUBLIC mkc_warnings)
 set(MKC_RUNTIME_SOURCES
     compiler/runtime/ir_interpreter.cpp
     compiler/runtime/executor.cpp
+    compiler/runtime/cpu_executor.cpp
 )
 add_library(mkc_runtime STATIC ${MKC_RUNTIME_SOURCES})
 target_include_directories(mkc_runtime PUBLIC

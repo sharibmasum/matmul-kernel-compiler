@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "compiler/runtime/cpu_executor.hpp"
+
 namespace mkc::runtime {
 
 void ExecutorRegistry::register_executor(std::unique_ptr<DeviceExecutor> exec) {
@@ -46,8 +48,7 @@ DeviceExecutor* ExecutorRegistry::default_executor() const {
 
 ExecutorRegistry ExecutorRegistry::discover() {
     ExecutorRegistry reg;
-    // Concrete executors are registered by MKC-025 (CpuSimExecutor),
-    // MKC-026 (OpenClExecutor), and MKC-031 (CudaNvrtcExecutor).
+    reg.register_executor(std::make_unique<CpuSimExecutor>());
     return reg;
 }
 
