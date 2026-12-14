@@ -53,6 +53,7 @@ target_link_libraries(mkc_compiler PUBLIC mkc_warnings)
 set(MKC_RUNTIME_SOURCES
     compiler/runtime/ir_interpreter.cpp
     compiler/runtime/executor.cpp
+    compiler/runtime/cpu_executor.cpp
 )
 add_library(mkc_runtime STATIC ${MKC_RUNTIME_SOURCES})
 target_include_directories(mkc_runtime PUBLIC
@@ -225,4 +226,5 @@ if(MKC_BUILD_TESTS)
     mkc_add_test(test_frontend_parser tests/test_frontend_parser.cpp)
     mkc_add_test(test_autotuner tests/test_autotuner.cpp)
     mkc_add_test(test_core_pipeline_e2e tests/test_core_pipeline_e2e.cpp)
+    mkc_add_test(test_runtime_cpu_executor tests/test_runtime_cpu_executor.cpp)
 endif()
