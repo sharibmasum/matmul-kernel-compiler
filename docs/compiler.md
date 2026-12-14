@@ -2,7 +2,7 @@
 
 **Related Docs:** [README](../README.md) · [Product Requirements Document](PRD.md) · [Engineering Roadmap & Tickets](TICKETS.md)
 
-This document is the living technical reference for the Matmul Kernel Compiler (`mkc`), covering the architecture, locked design decisions, IR specification, optimization passes, CUDA backend, and build/test workflows.
+This document is the living technical reference for the Matmul Kernel Compiler (`mkc`), covering the architecture, locked design decisions, IR specification, optimization passes, frontends, autotuner, codegen backends (CUDA C, LLVM NVPTX, OpenCL C), and build/test workflows.
 
 ---
 
