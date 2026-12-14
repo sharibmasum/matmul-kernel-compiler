@@ -1,6 +1,6 @@
 # Matmul Kernel Compiler (`mkc`) — Architecture & Reference
 
-**Related Docs:** [README](../README.md) · [Product Requirements Document](PRD.md) · [Engineering Roadmap & Tickets](TICKETS.md)
+**Related Docs:** [README](../README.md) · [IR & Pass Spec](ir_spec.md) · [Frontends & CLI](frontends_and_cli.md) · [Multi-Backend Codegen](backends.md) · [Testing & Verification](testing_and_verification.md) · [Results](results.md) · [Core PRD](PRD.md) · [Roadmap & Tickets](TICKETS.md) · [Interactive PRD](INTERACTIVE_PRD.md) · [Interactive Tickets](INTERACTIVE_TICKETS.md)
 
 This document is the living technical reference for the Matmul Kernel Compiler (`mkc`), covering the architecture, locked design decisions, IR specification, optimization passes, frontends, autotuner, codegen backends (CUDA C, LLVM NVPTX, OpenCL C), and build/test workflows.
 
