@@ -260,7 +260,7 @@ std::vector<std::string> CompilerSession::stage_names() const {
     std::vector<std::string> names;
     names.reserve(pass_dumps_.size());
     for (const auto& d : pass_dumps_) {
-        names.push_back(d.pass_name);
+        names.push_back(d.stage_name);
     }
     return names;
 }
@@ -273,7 +273,7 @@ std::string CompilerSession::get_stage_ir_text(const std::string& stage) const {
         return pass_dumps_.back().ir_text;
     }
     for (const auto& d : pass_dumps_) {
-        if (d.pass_name == stage || d.filename == stage ||
+        if (d.stage_name == stage || d.filename == stage ||
             d.filename == stage + ".ir") {
             return d.ir_text;
         }
