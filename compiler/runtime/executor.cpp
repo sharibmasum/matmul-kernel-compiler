@@ -4,6 +4,7 @@
 #include <cstddef>
 
 #include "compiler/runtime/cpu_executor.hpp"
+#include "compiler/runtime/opencl_executor.hpp"
 
 namespace mkc::runtime {
 
@@ -48,6 +49,9 @@ DeviceExecutor* ExecutorRegistry::default_executor() const {
 
 ExecutorRegistry ExecutorRegistry::discover() {
     ExecutorRegistry reg;
+    if (auto ocl = create_opencl_executor()) {
+        reg.register_executor(std::move(ocl));
+    }
     reg.register_executor(std::make_unique<CpuSimExecutor>());
     return reg;
 }

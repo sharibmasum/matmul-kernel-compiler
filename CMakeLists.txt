@@ -54,6 +54,7 @@ set(MKC_RUNTIME_SOURCES
     compiler/runtime/ir_interpreter.cpp
     compiler/runtime/executor.cpp
     compiler/runtime/cpu_executor.cpp
+    compiler/runtime/opencl_executor.cpp
 )
 add_library(mkc_runtime STATIC ${MKC_RUNTIME_SOURCES})
 target_include_directories(mkc_runtime PUBLIC
@@ -174,6 +175,8 @@ endif()
 # ---------------------------------------------------------------------------
 if(ENABLE_OPENCL)
     find_package(OpenCL REQUIRED)
+    target_compile_definitions(mkc_runtime PUBLIC MKC_HAS_OPENCL=1)
+    target_link_libraries(mkc_runtime PUBLIC OpenCL::OpenCL)
     add_executable(mkc_opencl_runner bench/opencl_runner.cpp)
     target_link_libraries(mkc_opencl_runner PRIVATE mkc_compiler OpenCL::OpenCL mkc_warnings)
     target_include_directories(mkc_opencl_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
