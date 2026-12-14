@@ -80,7 +80,7 @@ compute-sanitizer --tool racecheck --error-exitcode 1 ./build-cuda/mkc_bench --s
 
 ### 4.1 Core Data Structures (`namespace mkc::ir`)
 - **`Buffer`**: `name`, `dtype` (`FP32`, `FP32x4`), `shape` (`std::vector<ExprPtr>`), `scope` (`Global`, `Shared`, `Register`), `is_const`.
-- **`Expr`** (variant): `IntLit`, `FloatLit`, `Var`, `BinaryOp` (`+`, `-`, `*`, `/`, `%`), `Load(buffer, indices)`.
+- **`Expr`** (variant): `IntLit`, `FloatLit`, `Var`, `BinaryOp` (`+`, `-`, `*`, `/`, `%`, `Max`), `Load(buffer, indices)`.
 - **`Stmt`** (variant):
   - `ForLoop(var, start, end, step, binding, unroll_factor, body)` — `binding` is one of `None`, `BlockX/Y/Z`, `ThreadX/Y/Z`.
   - `Store(buffer, indices, value)` — `buf[...] = val`.
